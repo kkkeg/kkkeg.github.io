@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>맞은편 옥상</title>
+<meta name="claude:search" content="한국 골목 옥상에서 길 건너편 상대와 겨루는 3D 1인칭 저격 대결 게임. 온라인 1:1과 2:2, 네 명이 겨루는 개인전(1:1:1:1), 봇 연습을 지원하고 PC와 휴대폰에서 한다. 라운드제 스나이퍼 FPS로 조준경, 숨 참기, 반사광, 총알 카메라가 있다. A 3D first-person sniper duel game on Korean rooftops.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta property="og:title" content="맞은편 옥상: 저격 대결">
+<meta property="og:description" content="링크를 열면 친구와 바로 연결돼요. 1:1, 2:2, 개인전.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gothic+A1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="menu">
+<canvas id="cv"></canvas>
+
+<!-- 메뉴 -->
+<main id="panel">
+  <section id="home">
+    <h1>맞은편 옥상</h1>
+    <p class="lead">길 하나를 사이에 둔 저격 대결. 먼저 찾는 쪽이 이깁니다.</p>
+    <label class="field">닉네임<input id="nick" maxlength="10" autocomplete="off" placeholder="이름을 적어 주세요"></label>
+    <div class="seg" id="mode" role="group" aria-label="인원"><button data-v="1">1 : 1</button><button data-v="2">2 : 2</button><button data-v="4">개인전</button></div>
+    <button class="big" id="create">방 만들기</button>
+    <form class="join" id="joinForm"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="방 코드" aria-label="방 코드"><button>참가</button></form>
+    <div id="rooms" hidden><h2>지금 열린 방</h2><ul id="roomList"></ul></div>
+    <h2>봇과 연습</h2>
+    <div class="seg" id="solo" role="group" aria-label="봇 난이도로 바로 시작"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div>
+    <p class="msg" id="msg" role="status"></p><button class="link" id="cancel" hidden>기다리지 않기</button>
+    <div class="row"><button class="link" id="howBtn">조작법</button><button class="link" id="setBtn">설정</button><claude-share></claude-share></div>
+  </section>
+
+  <section id="lobby" hidden>
+    <div class="codebox" id="codebox"><span>방 코드</span><b id="roomCode"></b><button class="small" id="copy">초대 복사</button></div>
+    <label class="field nick2">내 닉네임<input id="nick2" maxlength="10" autocomplete="off"></label>
+    <div class="teams" id="teams"><div class="team t0"><h2>청팀</h2><ul id="slots0"></ul><button class="small" data-team="0">청팀으로</button></div><div class="team t1"><h2>홍팀</h2><ul id="slots1"></ul><button class="small" data-team="1">홍팀으로</button></div><div class="team t2" hidden><h2>노랑</h2><ul id="slots2"></ul><button class="small" data-team="2">노랑으로</button></div><div class="team t3" hidden><h2>보라</h2><ul id="slots3"></ul><button class="small" data-team="3">보라로</button></div></div>
+    <div id="opts">
+      <div class="opt"><span>인원</span><div class="seg" data-o="mode"><button data-v="1">1 : 1</button><button data-v="2">2 : 2</button><button data-v="4">개인전</button></div></div>
+      <div class="opt"><span>승리</span><div class="seg" data-o="win"><button data-v="2">2승</button><button data-v="3">3승</button><button data-v="5">5승</button></div></div>
+      <div class="opt"><span>날씨</span><div class="seg" data-o="wx"><button data-v="sunset">노을</button><button data-v="day">한낮</button><button data-v="snow">눈</button></div></div>
+      <div class="opt"><span>빈자리</span><div class="seg" data-o="fill"><button data-v="0">비워 두기</button><button data-v="1">봇</button></div></div>
+      <div class="opt" id="diffOpt"><span>봇 실력</span><div class="seg" data-o="diff"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div></div>
+    </div>
+    <button class="big" id="start">대결 시작</button>
+    <p class="msg" id="lobbyMsg" role="status"></p>
+    <div class="row"><button class="link" id="leave">나가기</button></div>
+  </section>
+</main>
+
+<!-- 게임 화면 -->
+<div id="hud" hidden>
+  <div id="scope"><svg id="ret" viewBox="-100 -100 200 200" aria-hidden="true"></svg><span id="dist"></span><span id="zoomTx"></span></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
+  <div id="hurt"></div><div id="hurtDir"></div>
+  <div id="marks"></div>
+  <div id="top"><div class="sq t0" id="sq0"><div id="chip0"></div><b id="sc0">0</b></div><div class="sq t2" id="sq2" hidden><div id="chip2"></div><b id="sc2">0</b></div><div id="clock"><b id="time"></b><span id="rnd"></span></div><div class="sq t1" id="sq1"><b id="sc1">0</b><div id="chip1"></div></div><div class="sq t3" id="sq3" hidden><b id="sc3">0</b><div id="chip3"></div></div></div>
+  <ul id="feed"></ul>
+  <div id="center"><b id="cT"></b><span id="cS"></span></div>
+  <div id="bl"><div class="hp"><i id="hpBar"></i></div><b id="hpTx">100</b></div>
+  <div id="br"><div id="ammo"></div><span id="wst"></span></div>
+  <div id="breath"><i></i></div>
+  <div id="tip"></div>
+</div>
+<div id="touch" hidden>
+  <div id="stick"><i id="nub"></i></div>
+  <button data-a="pause" class="b-pause" aria-label="일시정지">설정</button>
+  <button data-a="fire" class="b-fire">발사</button><button data-a="scope" class="b-scope">조준</button><button data-a="zoom" class="b-zoom">배율</button>
+  <button data-a="breath" class="b-breath">숨참기</button><button data-a="crouch" class="b-crouch">앉기</button><button data-a="jump" class="b-jump">점프</button><button data-a="reload" class="b-reload">장전</button>
+</div>
+
+<div id="board" hidden></div>
+
+<div id="over" hidden><div class="card"><h1 id="ovT"></h1><p id="ovS"></p><div id="ovB"></div><button class="big" id="again">한 판 더</button><p class="msg" id="ovMsg"></p><button class="link" id="ovLobby">대기실로</button><button class="link" id="ovLeave">나가기</button></div></div>
+
+<div id="pause" hidden><div class="card">
+  <button class="big" id="resume">조준 시작</button>
+  <div class="set">
+    <label>감도 <output id="sensO"></output><input type="range" id="sens" min="0.2" max="3" step="0.05"></label>
+    <label>소리 <output id="volO"></output><input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    <label class="ck"><input type="checkbox" id="hold">마우스 오른쪽을 누르는 동안만 조준</label>
+    <label class="ck"><input type="checkbox" id="invert">위아래 시점 반전</label>
+    <label class="ck"><input type="checkbox" id="shadow">그림자 (끄면 더 부드러움)</label>
+  </div>
+  <div id="keys"></div>
+  <button class="link" id="quit">게임 나가기</button>
+</div></div>
+<div id="toast" role="status"></div>
+
+<script src="vendor/three.iife.min.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/net.js"></script>
+<script src="js/world.js"></script>
+<script src="js/avatar.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/match.js"></script>
+<script src="js/input.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

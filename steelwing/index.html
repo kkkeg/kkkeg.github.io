@@ -65,13 +65,13 @@
 <section id="party" class="screen" hidden>
   <div class="panel"><h2 id="partyHead">친구와 하기</h2><p id="partyMsg" role="status"></p>
     <label id="nickRow">내 이름 <input id="nick" maxlength="10" autocomplete="off" placeholder="파일럿"></label>
+    <div id="roomNo" hidden><span>방 번호</span><strong></strong></div>
+    <form id="codeRow" novalidate hidden><input id="code" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="방 번호 4자리" aria-label="방 번호 4자리"><button id="bCode" class="sub">들어가기</button></form>
     <div id="partyList"></div>
     <div id="lvParty" class="opt" hidden><div class="seg" data-k="level" role="group" aria-label="난이도"></div><p></p></div>
-    <button id="bLink" class="main" hidden>친구에게 링크 보내기</button>
     <button id="bGo" class="main" hidden>시작</button>
     <div id="makeRow" class="two"><button id="bParty" class="main">파티 만들기</button><button id="bDuel" class="main">대결 만들기</button></div>
-    <form id="codeRow" novalidate hidden><input id="code" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="방 번호 4자리" aria-label="방 번호 4자리"><button id="bCode" class="sub">들어가기</button></form>
-    <div class="two"><div id="invite" hidden></div><button id="bLeave" class="sub">처음으로</button></div>
+    <div class="two"><div id="invite" hidden></div><button id="bLink" class="sub" hidden>초대 링크</button><button id="bLeave" class="sub">처음으로</button></div>
   </div>
 </section>
 <section id="pick" class="screen" hidden><h2 id="pickHead"></h2><div id="cards"></div><button id="bRoll" class="sub" hidden></button></section>

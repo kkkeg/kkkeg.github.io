@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { limbGeo } from './actors.js';
 import { sfx } from './sound.js';
 import { held } from './gear.js';
+import * as more from './specials2.js';
 const { sin, cos, min, max, hypot, atan2, abs, random, PI } = Math;
 let root, bark;
 
@@ -16,6 +17,7 @@ export function unleash(G, u, real) {
   const at = (t, f) => t ? G.later.push({ t, f: () => { if (!u.gone) f(); } }) : f(), here = () => u.pos;
   const shake = a => G.shake(u.peer ? a * .4 : a), step = (x, z) => { if (!real || u.dead) return; u.pos.x = x; u.pos.z = z; G.bound(u.pos, .55, true); };
 
+  if (more.has(u.id)) return more.run(u.id, { G, u, real, core, F, K, C, mul, wide, x0, z0, yaw, foes, near, hit, wipe, at, here, shake, step });
   if (u.id === 'flame') { // rings of fire roll outwards
     sfx('boom'); for (let i = 0; i < 3; i++) at(i * .17, () => { const r = (2 + i * 1.9) * wide; shake(.5); F.ring(x0, z0, r + 1, C, .45); F.crack(x0, z0, C, r * .8); for (let k = 0, n = 6 + i * 4; k < n; k++) { const a = k / n * 6.283 + i; F.pillar(x0 + sin(a) * r, z0 + cos(a) * r, k % 2 ? 0xff6a1a : 0xffb03a, 2.6 + i * .5); } F.burst(x0, .6, z0, 24, { c: 0xffa040, v: 9 + i * 3, up: 4, s: .4 }); wipe(x0, z0, r + 1); for (const e of near(x0, z0, r + 1)) { hit(e, [30, 30, 38][i], { x: x0, z: z0 }, 6, i === 2); if (real && !e.foe) e.fire = 3.4; } if (i) sfx('boom'); }); return;
   }

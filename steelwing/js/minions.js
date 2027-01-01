@@ -20,6 +20,15 @@ export const KINDS = {
   dragon: { name: '뼈 용', boss: true, show: 2.7, gain: 1.1, rim: 0x9fe0ff, col: 0x6fd0ff, text: '얼음 무덤의 주인. 얼음 숨결을 쓸어 뿌리고 높이 뛰어올라 덮칩니다.' },
   beast: { name: '붉은 눈 마수', boss: true, show: 2.6, gain: 2.3, rim: 0xff8a5a, col: 0xff5a1a, text: '분화구의 주인. 발톱을 연달아 휘두르고 바닥에 용암을 남깁니다.' },
   storm: { name: '회오리 왕', boss: true, show: 2.7, gain: 1, rim: 0xbfe4ff, col: 0x6ac0ff, text: '하늘의 왕. 몸을 돌리며 쫓아오고, 화가 나면 주변을 빨아들입니다.' },
+  toy: { name: '태엽 왕', boss: true, show: 2.6, gain: 1.15, rim: 0xffc0d8, col: 0xff6aa8, text: '장난감 공장의 주인. 꽃다발을 들고 웃지만 바닥의 절반을 한꺼번에 터뜨립니다. 불이 안 켜진 칸으로 피하세요.' },
+  pup: { name: '아기 상어', boss: true, show: 2.3, gain: 1.15, rim: 0xc8f4ff, col: 0x4fc8ff, text: '해변의 대장. 몸을 말아 벽에 튕기며 굴러다닙니다. 다 구르고 나면 어지러워서 멈춥니다.' },
+  duck: { name: '오리 흑기사', boss: true, show: 2.6, gain: 1.7, rim: 0xff8a7a, col: 0xff3a3a, text: '검은 연못의 기사. 귀여운 얼굴에 속지 마세요. 검은 깃털을 겹겹이 퍼뜨리고 칼로 파고듭니다.' },
+  prophet: { name: '촉수 교주', boss: true, show: 2.7, gain: 1.5, rim: 0xa8ffd0, col: 0x5affb0, text: '가라앉은 예배당의 교주. 발밑에서 촉수가 따라 올라옵니다. 멈추지 말고 계속 움직이세요.' },
+  chimera: { name: '합성 괴수', boss: true, show: 2.6, gain: 1.3, rim: 0x8affd0, col: 0x3affb0, text: '독 분지의 실패작. 세 갈래 광선을 풍차처럼 돌립니다. 광선과 같은 방향으로 도세요.' },
+  spider: { name: '거미 왕', boss: true, show: 2.6, gain: 2, rim: 0xff8a9a, col: 0xff3a5a, text: '거미 둥지의 왕. 낫 같은 꼬리로 연달아 내려찍고, 찍은 자리에는 독이 남습니다.' },
+  seer: { name: '여섯 팔 예언자', boss: true, show: 2.6, gain: 1.3, rim: 0xe08cff, col: 0xd05aff, text: '예언의 제단 주인. 여섯 팔로 세 방향씩 번갈아 내려칩니다. 방금 맞은 자리가 다음 안전한 자리입니다.' },
+  witch: { name: '까마귀 마녀', boss: true, show: 2.6, gain: 1.4, rim: 0xd08cff, col: 0xa84aff, text: '까마귀 성의 마녀. 양쪽에서 까마귀 떼를 부릅니다. 줄 사이의 빈틈으로 지나가세요.' },
+  king: { name: '암흑 왕', boss: true, show: 2.7, gain: 1.9, rim: 0xffc86a, col: 0x9a5aff, text: '마지막 왕. 어둠의 검으로 둘레를 가둔 뒤 한가운데를 내려칩니다. 가두기 전에 빈 곳으로 빠져나가세요.' },
 };
 // The small fry. role: how it fights; fire: what it throws
 Object.assign(KINDS, {
@@ -78,6 +87,9 @@ export function dress(kind, c) {
   }
   if (kind === 'rust') { const s = o.saw = saw(); s.scale.setScalar(86); s.rotation.y = PI / 2; s.position.set(-22, -218, 0); J.foreR.add(s); }
   if (kind === 'tree') dressTree(c);
+  if (kind === 'toy') o.w = hold('foreR', held('toySword', 1.5), [-18, -190, 4]);
+  if (kind === 'duck') o.w = arm('foreR', blade(1.7, .25, 0x3a141a, 0xff3a2a, 0xa01410, 0x1c1216), [-30, -212, 4]);
+  if (kind === 'pup') { const m = new THREE.MeshLambertMaterial({ color: 0x3f8fc4 }), fin = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.quadraticCurveTo(-w * .1, h * .7, -w * .62, h); s.quadraticCurveTo(w * .35, h * .75, w / 2, 0); return new THREE.ExtrudeGeometry(s, { depth: 16, bevelEnabled: true, bevelSize: 5, bevelThickness: 5, bevelSegments: 2 }).translate(0, 0, -8); }; o.tail = new THREE.Group(); for (const [h, r] of [[150, -.9], [110, -2.2]]) { const f = new THREE.Mesh(fin(90, h), m), a = new THREE.Group(); f.rotation.y = -PI / 2; f.castShadow = true; a.add(f); a.rotation.x = r; a.position.set(0, 0, -50); o.tail.add(a); } o.tail.position.set(0, 60, -110); J.torso.add(o.tail); }
   return o;
 }
 export function legs(J, s, c, amt, k) {
@@ -89,7 +101,7 @@ export class Minion {
   constructor(G, kind, x, z, elite) {
     const K = this.K = KINDS[kind], s = elite ? 1.5 : 1; Object.assign(this, { G, kind, elite, pos: new THREE.Vector3(x, 0, z), kb: new THREE.Vector3(), yaw: 0, t: random() * 9, st: 'rise', stT: .7, cd: .6 + random(), flash: 0, phase: 0, slow: 0, h: K.h * s, rad: K.rad * s, speed: elite ? K.spd * .85 : K.spd + random() * .4, dmg: Math.round(K.dmg * (elite ? 1.7 : 1)) });
     const T = this.T = G.trick;
-    this.maxHp = this.hp = Math.round(K.hp * (elite ? 5.5 : 1) * (G.scale || 1) * G.lv.hp); const c = this.c = makeMob(kind, this.h, K.rim, .5, elite); if (T?.id === 'plate') this.plate = elite ? 4 : 2; this.mark = ring(elite ? 0xffb02a : 0xff4a30, this.rad * 1.5); c.root.add(this.mark); G.scene.add(c.root); this.J = c.J;
+    this.maxHp = this.hp = Math.round(K.hp * (elite ? 5.5 : 1) * (G.scale || 1) * G.lv.hp); const c = this.c = makeMob(kind, this.h, G.stage?.tint ? K.col : K.rim, .5, elite); if (G.stage?.tint) c.mat.color.setRGB(...G.stage.tint); if (T?.id === 'plate') this.plate = elite ? 4 : 2; this.mark = ring(elite ? 0xffb02a : 0xff4a30, this.rad * 1.5); c.root.add(this.mark); G.scene.add(c.root); this.J = c.J;
     this.yaw = atan2(G.hero.pos.x - x, G.hero.pos.z - z); c.u.uDis.value = 1; sfx('cast'); G.fx.ring(x, z, 1.8 * s, K.col, .7);
   }
   remove() { this.G.scene.remove(this.c.root); this.c.mat.dispose(); }

@@ -6,6 +6,7 @@ import { sfx } from './sound.js';
 import { COMBOS } from './upgrades.js';
 import { wear, held, flap } from './gear.js';
 import { dress } from './minions.js';
+import { ARMS, fists, cannons } from './arsenal.js';
 const { sin, cos, PI, min, max, abs, atan2, hypot, random } = Math;
 export const clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
 export const turn = (a, b, k) => a + atan2(sin(b - a), cos(b - a)) * k;
@@ -38,7 +39,15 @@ function hammer() {
 export const HEROES = {
   hero: { name: '강철 날개', text: '빠르기, 힘, 체력이 고른 기체', sp: '관통 광선', hp: 120, spd: 5.7, pow: 1, tempo: 1, reach: 2.35, h: 2.25, rim: 0x8fd8ff, gain: 1, hand: [-29, -182, 4], back: [58, 215, -112], gun: [92, 318, -70], core: [1.58, .26], col: [0x3f8fe8, 0x1f7fd8, 0x35d6ee], beam: 0x35c6ff },
   flame: { name: '불꽃 영웅', text: '황금 검에 베인 적이 불타며 계속 피해를 입음', sp: '불꽃 폭발', hp: 105, spd: 5.5, pow: .94, tempo: 1, reach: 2.45, h: 2.4, rim: 0xffb070, gain: 1.25, hand: [-35, -150, 5], back: [60, 150, -115], gun: [168, 215, -25], core: [1.3, .32], col: [0xffb03a, 0xe0701a, 0xff9a3a], beam: 0xff8a2a, gold: true, burn: 3.6 },
-  silver: { name: '은빛 기사', text: '느리지만 망치가 묵직하고 체력이 많음', sp: '대지 강타', how: '눈알 나무 괴물을 쓰러뜨리면 열립니다', hp: 130, spd: 5.1, pow: 1.32, tempo: .8, reach: 2.5, h: 2.4, rim: 0xffe6b0, gain: 1, hand: [-30, -205, 5], back: [62, 215, -128], gun: [98, 372, -80], core: [1.66, .3], col: [0x59c8f0, 0x2aa6e0, 0xffd27a], beam: 0xffc24a, hammer: true },
+  silver: { name: '은빛 기사', text: '느리지만 망치가 묵직하고 체력이 많음', sp: '대지 강타', hp: 130, spd: 5.1, pow: 1.32, tempo: .8, reach: 2.5, h: 2.4, rim: 0xffe6b0, gain: 1, hand: [-30, -205, 5], back: [62, 215, -128], gun: [98, 372, -80], core: [1.66, .3], col: [0x59c8f0, 0x2aa6e0, 0xffd27a], beam: 0xffc24a, hammer: true },
+  blade: { name: '푸른 수호기', text: '방패가 있어 받는 피해가 5분의 1 줄어듦', sp: '빛의 검진', hp: 130, spd: 5.4, pow: 1.02, tempo: .96, reach: 2.45, h: 2.35, rim: 0x9fdcff, gain: 1, hand: [-12, -192, 4], back: [58, 240, -128], gun: [104, 372, -60], core: [1.6, .3], col: [0x59c8f0, 0x1f8fd8, 0x6fdcff], beam: 0x5ad0ff, tough: .8 },
+  azure: { name: '창공 날개', text: '자기 날개로 날듯이 움직이고 돌진이 아주 빨리 참', sp: '깃털 폭풍', hp: 95, spd: 6.3, pow: .94, tempo: 1.14, reach: 2.45, h: 2.35, rim: 0x9fe0ff, gain: 1, hand: [-30, -212, 4], back: [34, 250, -95], gun: [100, 350, -60], core: [1.6, .25], col: [0x6fd0ff, 0x2a8fe0, 0x8fe4ff], beam: 0x6ac8ff, dash: .55 },
+  crimson: { name: '붉은 포격기', text: '어깨의 두 대포가 싸우는 동안 저절로 쏨', sp: '일제 포격', hp: 115, spd: 5.2, pow: 1, tempo: .9, reach: 2.55, h: 2.4, rim: 0xffb080, gain: 1.15, hand: [-20, -206, 4], back: [58, 215, -112], gun: [100, 318, -70], core: [1.55, .3], col: [0xffb04a, 0xd0601a, 0xff9a3a], beam: 0xff9a3a, shells: 1.5, big: [88, 300, -90, 0x8a2a20] },
+  titan: { name: '강철 거인', text: '가장 튼튼하고 무거움. 세 번째 공격에 대포를 함께 쏨', sp: '화산 강타', hp: 160, spd: 4.7, pow: 1.06, tempo: .76, reach: 2.7, h: 2.65, rim: 0xffb070, gain: 1.05, hand: [-22, -202, 4], back: [58, 240, -140], gun: [110, 350, -80], core: [1.7, .38], col: [0xff9a3a, 0xd04a10, 0xffa84a], beam: 0xff7a2a, tough: .9, salvo: true, big: [100, 330, -110, 0xa8381c] },
+  ranger: { name: '청록 저격기', text: '멀리서 쏘는 총. 세 번째는 여럿을 꿰뚫음', sp: '연속 저격', hp: 92, spd: 5.5, pow: 1, tempo: .9, reach: 2.2, h: 2.35, rim: 0x8affe8, gain: 1.15, hand: [-32, -196, 4], back: [62, 215, -95], gun: [100, 330, -60], core: [1.55, .3], col: [0x59e8e0, 0x1fa8a0, 0x6ffff0], beam: 0x4fe8dc, rifle: true, gunner: { kind: 'bolt', R: 13, r: .42, v: 26, a: [[0, 0, 15]], b: [[0, 0, 27, .75, 30, true]] } },
+  bolt: { name: '황금 번개', text: '주먹이 가장 빠르고, 세 번째 공격에 번개가 옆으로 튐', sp: '천둥 연타', hp: 95, spd: 6.3, pow: .84, tempo: 1.38, reach: 2.1, h: 2.3, rim: 0xffe48a, gain: 1.05, hand: [-26, -176, 4], back: [50, 220, -105], gun: [95, 340, -60], core: [1.55, .25], col: [0xffe07a, 0xe0a020, 0xffe26a], beam: 0xffd84a, fist: true, spark: 9, glow: true },
+  soldier: { name: '정글 소총수', text: '소총을 연달아 쏨. 세 번째는 부채꼴로 흩뿌림', sp: '공중 지원', hp: 105, spd: 5.5, pow: 1, tempo: 1, reach: 2.2, h: 2.3, rim: 0xc8ff9a, gain: 1.15, hand: [-28, -198, 4], back: [55, 270, -110], gun: [110, 380, -60], core: [1.5, .25], col: [0xa8ff7a, 0x4fb02a, 0xc8ff8a], beam: 0x8fe85a, rifle: true, gunner: { kind: 'bolt', R: 11, r: .36, v: 22, a: [[0, 0, 4.5], [.06, .05, 4.5], [.12, -.05, 4.5]], b: [[0, -.3, 6], [0, -.15, 6], [0, 0, 7], [0, .15, 6], [0, .3, 6]] } },
+  robo: { name: '변신 로봇', text: '주먹 한 방이 묵직하고, 세 번째 공격이 사방을 때림', sp: '트럭 변신', hp: 135, spd: 5.3, pow: 1.12, tempo: 1, reach: 2.2, h: 2.4, rim: 0xa8c8ff, gain: 1, hand: [-38, -196, 4], back: [55, 200, -130], gun: [95, 300, -80], core: [1.6, .3], col: [0xff6a5a, 0xc02a1a, 0x7ab8ff], beam: 0x5a9aff, fist: true, sweep: true },
   // villains: each can be played once it has been beaten, at a hero's size and with one talent of its own
   tree: { name: '눈알 나무 괴물', text: '느리지만 체력이 가장 많고 조금씩 스스로 회복', sp: '뿌리 솟구치기', how: '1단계 보스를 쓰러뜨리면 열립니다', hp: 150, spd: 4.9, pow: 1.12, tempo: .9, reach: 2.7, h: 2.9, rim: 0xffb090, gain: 1.3, hand: [0, 0, 0], back: [70, 520, -110], gun: [150, 560, -40], core: [1.5, .5], col: [0xe0382a, 0xa01c10, 0xff5a4a], beam: 0xff3a2a, regen: .8, villain: true },
   viking: { name: '해골 바이킹', text: '큰 칼이 묵직하고 세 번째 공격이 더 아픔', sp: '회전 도끼', how: '2단계 보스를 쓰러뜨리면 열립니다', hp: 125, spd: 5.4, pow: 1.14, tempo: .95, reach: 2.45, h: 2.35, rim: 0xffb27a, gain: 1.8, hand: [-32, -170, 4], back: [60, 205, -115], gun: [110, 320, -70], core: [1.5, .32], col: [0xffa04a, 0xd0601a, 0xffb06a], beam: 0xff9a3a, finish: 1.3, villain: true },
@@ -50,6 +59,15 @@ export const HEROES = {
   hood: { name: '두건 암살자', text: '가장 빠르게 베고 돌진이 더 빨리 참', sp: '그림자 분신', how: '8단계 보스를 쓰러뜨리면 열립니다', hp: 88, spd: 6.3, pow: .94, tempo: 1.22, reach: 2.55, h: 2.4, rim: 0xa58cff, gain: 2.3, hand: [-32, -165, 4], back: [55, 260, -90], gun: [110, 400, -60], core: [1.6, .28], col: [0xa86aff, 0x6a2ad8, 0xb88aff], beam: 0xa86aff, dash: .7, villain: true },
   beast: { name: '붉은 눈 마수', text: '발톱으로 할퀴고, 세 번째 공격이 1.5배 아픔', sp: '야수 난무', how: '9단계 보스를 쓰러뜨리면 열립니다', hp: 110, spd: 5.9, pow: 1, tempo: 1.1, reach: 2.25, h: 2.45, rim: 0xff8a5a, gain: 2.2, hand: [-30, -190, 5], back: [55, 205, -110], gun: [110, 330, -80], core: [1.55, .35], col: [0xff5a2a, 0xc0280a, 0xff6a3a], beam: 0xff4a1a, finish: 1.5, villain: true },
   storm: { name: '회오리 왕', text: '떠다니며 돌진이 두 배로 빨리 참', sp: '큰 회오리', how: '10단계 보스를 쓰러뜨리면 열립니다', hp: 100, spd: 6, pow: 1, tempo: 1.05, reach: 2.45, h: 2.6, rim: 0xbfe4ff, gain: 1, hand: [-30, -180, 5], back: [55, 130, -110], gun: [110, 220, -60], core: [1.3, .35], col: [0x6ab8ff, 0x3a7ae0, 0x8fd0ff], beam: 0x6ac0ff, dash: .5, villain: true },
+  toy: { name: '태엽 왕', text: '튼튼하고 필살기가 조금 빨리 참', sp: '태엽 폭탄 행진', hp: 125, spd: 5.4, pow: 1.02, tempo: 1, reach: 2.45, h: 2.4, rim: 0xffc0d8, gain: 1.1, hand: [-18, -190, 4], back: [55, 200, -105], gun: [100, 290, -60], core: [1.35, .3], col: [0x7ac0ff, 0x3a7ae0, 0xffa0d0], beam: 0xff6aa8, charge: 1.25, villain: true },
+  pup: { name: '아기 상어', text: '작고 날쌔며, 물 때마다 체력을 조금 흡수', sp: '상어 떼', hp: 112, spd: 6, pow: .98, tempo: 1.14, reach: 2.15, h: 2, rim: 0xc8f4ff, gain: 1.1, hand: [-22, -98, 4], back: [50, 190, -110], gun: [110, 260, -40], core: [.72, .42], col: [0x4fd8f8, 0x1a98c8, 0x7ae8ff], beam: 0x5ad8ff, drain: .25, fist: true, villain: true },
+  duck: { name: '오리 흑기사', text: '검은 칼에 베인 적이 불타며 계속 피해를 입음', sp: '대왕 오리 낙하', hp: 105, spd: 5.7, pow: 1, tempo: 1.02, reach: 2.5, h: 2.4, rim: 0xff8a7a, gain: 1.6, hand: [-32, -214, 4], back: [30, 175, -80], gun: [110, 320, -70], core: [1.5, .28], col: [0xc0302a, 0x8a1410, 0xff5a4a], beam: 0xffd84a, burn: 3, villain: true },
+  prophet: { name: '촉수 교주', text: '촉수가 길게 닿고 조금씩 스스로 회복', sp: '심연의 촉수', hp: 115, spd: 5.2, pow: 1.06, tempo: .94, reach: 2.85, h: 2.5, rim: 0xa8ffd0, gain: 1.4, hand: [-24, -180, 4], back: [50, 340, -90], gun: [110, 430, -60], core: [1.4, .3], col: [0x6affc0, 0x1fa070, 0x7affc8], beam: 0x5affb0, regen: .6, lash: .9, fist: true, villain: true },
+  chimera: { name: '합성 괴수', text: '발톱으로 할퀴고, 세 번째 공격이 더 아픔', sp: '혼돈 광선', hp: 112, spd: 5.8, pow: 1, tempo: 1.06, reach: 2.35, h: 2.45, rim: 0x8affd0, gain: 1.25, hand: [-14, -212, 4], back: [40, 225, -95], gun: [105, 300, -60], core: [1.42, .3], col: [0x4affc0, 0x1aa880, 0x6affd0], beam: 0x3affb0, finish: 1.4, villain: true },
+  spider: { name: '거미 왕', text: '체력은 적지만 아주 빠르고, 할퀼 때마다 체력을 흡수', sp: '거미줄 사냥', hp: 86, spd: 6.2, pow: .96, tempo: 1.2, reach: 2.4, h: 2.5, rim: 0xff8a9a, gain: 1.9, hand: [-20, -225, 4], back: [40, 170, -60], gun: [95, 330, -50], core: [1.5, .2], col: [0xff4a6a, 0xb01a3a, 0xff6a8a], beam: 0xff3a5a, drain: .28, villain: true },
+  seer: { name: '여섯 팔 예언자', text: '마법을 세 갈래로 쏘고 필살기가 빨리 참', sp: '여섯 팔의 심판', hp: 90, spd: 5.3, pow: 1, tempo: .96, reach: 2.2, h: 2.4, rim: 0xe08cff, gain: 1.25, hand: [-48, -250, 4], back: [50, 250, -100], gun: [120, 360, -60], core: [1.3, .35], col: [0xe08aff, 0x9a3ad0, 0xf0a0ff], beam: 0xd05aff, charge: 1.35, lash: .5, float: true, cast: true, gunner: { kind: 'hex', R: 9.5, r: .42, v: 15, a: [[0, -.22, 4.5], [0, 0, 5.5], [0, .22, 4.5]], b: [[0, -.4, 5.5], [0, -.2, 5.5], [0, 0, 7], [0, .2, 5.5], [0, .4, 5.5]] }, villain: true },
+  witch: { name: '까마귀 마녀', text: '날아다니며 돌진이 두 배로 빨리 참', sp: '까마귀 떼', hp: 98, spd: 6, pow: 1, tempo: 1.06, reach: 2.5, h: 2.45, rim: 0xd08cff, gain: 1.35, hand: [-52, -300, 4], back: [50, 320, -100], gun: [115, 400, -60], core: [1.35, .3], col: [0xb86aff, 0x7a2ad0, 0xc88aff], beam: 0xa84aff, dash: .5, float: true, villain: true },
+  king: { name: '암흑 왕', text: '어둠의 구슬을 멀리 던짐. 맞은 자리 둘레도 함께 아픔', sp: '암흑 별', hp: 112, spd: 5.5, pow: 1.06, tempo: .9, reach: 2.2, h: 2.5, rim: 0xffc86a, gain: 1.8, hand: [-25, -180, 4], back: [50, 320, -110], gun: [110, 420, -60], core: [1.55, .3], col: [0xb07aff, 0x5a1ab8, 0xb88aff], beam: 0x9a5aff, cast: true, gunner: { kind: 'hex', R: 11, r: .5, v: 15, splash: 1.9, a: [[0, 0, 15]], b: [[0, 0, 26, .8, 14]] }, villain: true },
 };
 
 // saws, claws and roots take the place of a blade
@@ -58,9 +76,9 @@ export class Hero {
   constructor(G, id = 'hero') {
     this.id = id; const K = this.K = HEROES[id]; this.G = G; const c = this.c = makeChar(id, K.h, K.rim, .5, K.gain), J = this.J = c.J, px = 1 / c.s;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.reset();
-    const o = this.extra = K.villain ? dress(id, c) : {}, mine = id === 'viking' || id === 'hood'; if (o.w) o.w.removeFromParent(); if (J.legL) { J.thighL = J.legL; J.thighR = J.legR; } if (o.saw) o.saw.removeFromParent(); for (const q of ['R', 'L']) { if (!J['arm' + q]) { J['arm' + q] = new THREE.Group(); J['fore' + q] = new THREE.Group(); J['arm' + q].add(J['fore' + q]); J.torso.add(J['arm' + q]); } if (!J['fore' + q]) { const f = J['fore' + q] = new THREE.Group(); f.position.set(...K.hand); if (q === 'L') f.position.x *= -1; J['arm' + q].add(f); f.userData.hand = true; } J['arm' + q].rotation.order = 'YXZ'; }
+    const o = this.extra = K.villain ? dress(id, c) : {}, mine = id === 'viking' || id === 'hood' || id === 'toy', none = id === 'beast' || id === 'tree' || id === 'shark' || K.fist || K.cast || id === 'chimera' || id === 'spider' || id === 'witch'; if (o.w) o.w.removeFromParent(); if (J.legL) { J.thighL = J.legL; J.thighR = J.legR; } if (o.saw) o.saw.removeFromParent(); for (const q of ['R', 'L']) { if (!J['arm' + q]) { J['arm' + q] = new THREE.Group(); J['fore' + q] = new THREE.Group(); J['arm' + q].add(J['fore' + q]); J.torso.add(J['arm' + q]); } if (!J['fore' + q]) { const f = J['fore' + q] = new THREE.Group(); f.position.set(...K.hand); if (q === 'L') f.position.x *= -1; J['arm' + q].add(f); f.userData.hand = true; } J['arm' + q].rotation.order = 'YXZ'; }
     this.own = !!c.flap && id !== 'tree';
-    const w = this.sword = o.saw ? bare(o.saw) : mine ? bare(o.w) : id === 'beast' || id === 'tree' || id === 'shark' ? bare() : K.gold ? golden() : K.hammer ? hammer() : blade(1.45, K.thin || .2, K.col[0], K.col[2], K.col[1], 0xc79a4a); if (!J.foreR.userData.hand) w.position.set(...K.hand); w.scale.setScalar(K.gold || o.saw || mine ? 1 : px); if (o.saw) o.saw.position.set(0, 0, 0); if (mine) o.w.position.set(0, 0, 0); J.foreR.add(w); if (id === 'silver') wear(id, c);
+    const w = this.sword = ARMS[id] ? ARMS[id]() : o.saw ? bare(o.saw) : mine ? bare(o.w) : none ? bare() : K.gold ? golden() : K.hammer ? hammer() : blade(1.45, K.thin || .2, K.col[0], K.col[2], K.col[1], 0xc79a4a); if (!J.foreR.userData.hand) w.position.set(...K.hand); w.scale.setScalar(K.gold || o.saw || mine || ARMS[id] ? 1 : px); if (o.saw) o.saw.position.set(0, 0, 0); if (mine) o.w.position.set(0, 0, 0); J.foreR.add(w); if (!K.villain) { wear(id, c); this.own = !!c.flap; } if (K.glow) fists(J, K.col[2], K.hand); this.big = K.big ? cannons(J, K.big, K.big[3]) : null;
     // wings cut from the reference illustration
     const pg = new THREE.PlaneGeometry(520, 700, 10, 6); { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) - 220; p.setXYZ(i, x, p.getY(i) - 20, -((x / 480) ** 2) * 130); } pg.computeVertexNormals(); }
     const wm = new THREE.MeshBasicMaterial({ map: G.tex.wing, transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: .04 });
@@ -72,7 +90,7 @@ export class Hero {
     c.root.add(this.shield); this.core = halo(K.col[2], 1.1, .55); this.core.position.set(0, ...K.core); c.root.add(this.core);
     c.root.add(this.ringM = ring(0x5fdcff, .72)); this.actN = this.act = 0; this.looks();
   }
-  reset() { const hp = this.K.hp + 8 * this.G.perk('hp'); Object.assign(this, { lvl: {}, boost: 0, cold: 0, downT: 0, hp, maxHp: hp, gauge: 15 * this.G.perk('start'), inv: 0, dashT: 0, dashCd: 0, charges: 1, atk: 0, atkT: 0, atkN: 0, chain: 0, queued: 0, spT: 0, guard: 0, gunT: 1, phase: 0, t: 0, mods: new Set(), dead: false, flash: 0, hitDone: false, wingK: 0 }); }
+  reset() { const hp = this.K.hp + 8 * this.G.perk('hp'); Object.assign(this, { lvl: {}, boost: 0, cold: 0, downT: 0, hp, maxHp: hp, gauge: 15 * this.G.perk('start'), inv: 0, dashT: 0, dashCd: 0, charges: 1, atk: 0, atkT: 0, atkN: 0, chain: 0, shT: 1, kick: 0, queued: 0, spT: 0, guard: 0, gunT: 1, phase: 0, t: 0, mods: new Set(), dead: false, flash: 0, hitDone: false, wingK: 0 }); }
   has(m) { return this.mods.has(m); }
   rank(m) { return this.mods.has(m) ? this.lvl?.[m] || 1 : 0; }
   step(m, a) { return a[min(this.rank(m), a.length - 1)]; }
@@ -86,12 +104,13 @@ export class Hero {
   remove() { this.G.scene.remove(this.c.root); this.c.mat.dispose(); }
   get maxCharges() { return this.step('wings', [1, 2, 3, 3]); }
   looks() {
-    this.wings.forEach(w => { w.visible = this.has('wings') && !this.own; }); this.guns.forEach(g => { g.visible = this.has('cannon'); });
+    this.wings.forEach(w => { w.visible = this.has('wings') && !this.own; }); this.guns.forEach(g => { g.visible = this.has('cannon') && !this.big; });
     const B = this.sword.userData; B.blade.scale.setScalar(this.step('big', [1, 1.5, 1.62, 1.75])); const [a, b, c] = this.has('bolt') ? [0xe8b93a, 0xd89a12, 0xffcf4a] : this.has('frost') ? [0xcdeeff, 0x6fb6e8, 0xbfeaff] : this.K.col; B.core.color.set(a); B.core.emissive.set(b); B.edge.color.set(c); this.slashC = c;
   }
   attack() { if (this.dead || this.spT > 0 || this.dashT > 0) return; if (this.atk) { if (this.atkT > this.atkD * .42) this.queued = 1; return; } this.swing(); }
   swing() {
     const G = this.G; this.atkN = this.chain > 0 ? this.atkN % 3 + 1 : 1; this.atk = this.atkN; this.atkD = [0, .34, .32, .5][this.atk] / this.tempo; this.atkT = 0; this.hitDone = false; this.queued = 0; this.act = this.atk; this.actN++;
+    if (this.K.gunner) { const e = G.nearest(this.pos, 12); this.lunge = 0; if (e) this.yaw = atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z); else if (G.input.x || G.input.y) this.yaw = atan2(G.input.x, G.input.y); return; }
     const e = G.nearest(this.pos, 6.5); if (e) { this.yaw = atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z); const d = e.pos.distanceTo(this.pos) - e.rad; this.lunge = clamp(d - .9, 0, 2.1) / (this.atkD * .45); } else { if (G.input.x || G.input.y) this.yaw = atan2(G.input.x, G.input.y); this.lunge = 2; }
   }
   dash() {
@@ -108,16 +127,29 @@ export class Hero {
     if (this.hp <= 0) { this.dead = true; this.deadT = 0; this.atk = this.spT = this.dashT = 0; if (G.coop) G.coop.down(); else G.lose(); } return true;
   }
   revive() { this.dead = false; this.hp = Math.round(this.maxHp * .4); this.inv = 2; this.downT = 0; this.G.fx.ring(this.pos.x, this.pos.z, 3, 0x6affc8, .6); this.G.say(this.pos, '다시 일어남', '#8dffb0', 1.1); sfx('pick'); }
+  // Shooting: each entry of a volley is [delay, angle, damage, size, speed, goes through]
+  fire(real) {
+    const G = this.G, K = this.K, g = K.gunner, big = this.atk === 3, m = this.step('big', [1, 1.3, 1.45, 1.6]); this.kick = big ? 1.5 : 1; for (const [t, off, dmg, r = g.r, v = g.v, pierce] of big ? g.b : g.a) { const f = () => { if (this.gone || this.dead) return; const s = sin(this.yaw), c = cos(this.yaw), o = K.rifle ? -.22 : 0, x = this.pos.x + s * .9 + c * o, z = this.pos.z + c * .9 - s * o; G.shoot({ own: true, fake: !real, gun: real ? this : null, heavy: big, splash: g.splash, x, y: 1.35, z, yaw: this.yaw + off - o * .1, v, r: r * m, dmg: real ? dmg * this.power : 0, T: g.R / v, kind: g.kind, pierce, c: this.slashC, big: (r / g.r) * m }); G.fx.burst(x + s * .9, 1.35, z + c * .9, big ? 9 : 4, { c: this.slashC, v: 4, t: .2, s: .3 }); }; if (t) G.later.push({ t, f }); else f(); } sfx('shot'); if (big) sfx('swing');
+  }
+  salvo(yaw, real, dmg) { const G = this.G; this.recoil = 1; sfx('shot'); for (const s of [1, -1]) G.shoot({ own: true, fake: !real, gun: real ? this : null, splash: 1.8, x: this.pos.x + cos(yaw) * .4 * s, y: 1.9, z: this.pos.z - sin(yaw) * .4 * s, yaw: yaw + s * .03, v: 16, r: .5, dmg: real ? dmg * this.power : 0, T: .8, kind: 'shell', c: 0xffa03a }); }
+  // one of this hero's own shots found somebody
+  landed(e, s) {
+    const G = this.G, p = e.pos; if (s.splash) { G.fx.ring(p.x, p.z, s.splash, s.c, .3); G.fx.burst(p.x, 1, p.z, 12, { c: s.c, v: 7, s: .35 }); for (const o of [...G.enemies]) if (o !== e && !o.foe && !s.hit.has(o) && hypot(o.pos.x - p.x, o.pos.z - p.z) < s.splash + o.rad) G.damage(o, s.dmg * .5, p, 3); } if (s.kind === 'shell') return;
+    if (s.hit.size < 3) { const n = this.K.gunner.a.length; this.gauge = min(100, this.gauge + (s.heavy ? 7 / this.K.gunner.b.length + 1 : 4.6 / n) * (this.K.charge || 1) * this.step('core', [1, 1.6, 1.9, 2.2])); G.stop(s.heavy ? .05 : .02); if (this.has('bolt') && (s.heavy || n === 1)) G.chain(e, this.step('bolt', [0, 7, 10, 14]) * this.power * .7); } if (s.heavy && s.hit.size === 1) { G.shake(.2); if (this.combo('drain')) this.heal(2); }
+  }
   strike() {
-    const G = this.G, n = this.atk, big = n === 3, R = this.reach + (big ? .35 : 0), x = this.pos.x, z = this.pos.z; let hit = 0;
+    if (this.K.gunner) { const { G, pos: p } = this; this.fire(true); for (const s of G.shots) if (!s.own && s.soft && hypot(s.m.position.x - p.x, s.m.position.z - p.z) < 1.7) s.dead = true; if (this.atk === 3 && this.has('wave')) this.ripple(); return; }
+    if (this.K.salvo && this.atk === 3) this.salvo(this.yaw, true, 13);
+    const G = this.G, n = this.atk, big = n === 3, R = this.reach + (big ? (this.K.sweep ? .8 : .35) : 0), x = this.pos.x, z = this.pos.z; let hit = 0;
     G.fx.slash(x, 1.15, z, this.yaw, R * 1.05, n === 2 ? -1 : 1, big ? .0 : n === 2 ? -.22 : .22, this.slashC, big ? .3 : .22); sfx('swing');
-    for (const e of [...G.enemies]) { const dx = e.pos.x - x, dz = e.pos.z - z, d = hypot(dx, dz) - e.rad, a = abs(atan2(sin(atan2(dx, dz) - this.yaw), cos(atan2(dx, dz) - this.yaw))); if (d < R && (a < 1.35 || d < .5)) { hit++; G.damage(e, (big ? 22 * (this.K.finish || 1) : 13) * this.power, this.pos, big ? 9 : 4, big); if (this.K.burn && !e.foe) e.fire = 2.6; if (this.has('bolt')) G.chain(e, this.step('bolt', [0, 7, 10, 14]) * this.power); } }
+    for (const e of [...G.enemies]) { const dx = e.pos.x - x, dz = e.pos.z - z, d = hypot(dx, dz) - e.rad, a = abs(atan2(sin(atan2(dx, dz) - this.yaw), cos(atan2(dx, dz) - this.yaw))); if (d < R && (a < 1.35 || d < .5 || (big && this.K.sweep))) { hit++; if (big && this.K.spark && hit === 1) G.chain(e, this.K.spark * this.power); G.damage(e, (big ? 22 * (this.K.finish || 1) : 13) * this.power, this.pos, big ? 9 : 4, big); if (this.K.burn && !e.foe) e.fire = 2.6; if (this.has('bolt')) G.chain(e, this.step('bolt', [0, 7, 10, 14]) * this.power); } }
     for (const s of G.shots) if (!s.own && hypot(s.m.position.x - x, s.m.position.z - z) < R && s.soft) s.dead = true;
     if (hit && this.K.drain) this.heal(this.K.drain * min(3, hit) * (big ? 2 : 1));
     if (hit && big && this.combo('drain')) { const n = 3 * min(4, hit); this.heal(n); G.say(this.pos, '+' + n, '#8dffb0', .9); }
     if (hit) { this.gauge = min(100, this.gauge + (big ? 9 : 5.5) * min(2, hit) * (this.K.charge || 1) * this.step('core', [1, 1.6, 1.9, 2.2])); G.stop(big ? .1 : .05); G.shake(big ? .34 : .13); G.kick(big ? .05 : .016); if (big) G.glare(.1); sfx(big ? 'heavy' : 'hit'); }
-    if (big) { G.fx.slash(x, 1.3, z, this.yaw, R * 1.12, -1, .75, this.slashC, .32); G.fx.ring(x + sin(this.yaw) * 1.4, z + cos(this.yaw) * 1.4, 2.4, this.slashC, .35); if (this.has('wave')) G.shoot({ own: true, x, y: 1, z, yaw: this.yaw, v: 13, r: this.step('wave', [1, 1.05, 1.3, 1.6]), dmg: this.step('wave', [0, 16, 24, 32]) * this.power, T: .85, pierce: true, kind: 'wave', big: this.step('wave', [1, 1, 1.25, 1.5]), c: this.slashC }); }
+    if (big) { G.fx.slash(x, 1.3, z, this.yaw, R * 1.12, -1, .75, this.slashC, .32); G.fx.ring(x + sin(this.yaw) * 1.4, z + cos(this.yaw) * 1.4, 2.4, this.slashC, .35); if (this.K.sweep) { G.fx.ring(x, z, R + .6, this.slashC, .4, .6); G.fx.slash(x, .8, z, this.yaw + PI, R, 1, 0, this.slashC, .28); } if (this.has('wave')) this.ripple(); }
   }
+  ripple() { this.G.shoot({ own: true, x: this.pos.x, y: 1, z: this.pos.z, yaw: this.yaw, v: 13, r: this.step('wave', [1, 1.05, 1.3, 1.6]), dmg: this.step('wave', [0, 16, 24, 32]) * this.power, T: .85, pierce: true, kind: 'wave', big: this.step('wave', [1, 1, 1.25, 1.5]), c: this.slashC }); }
   update(dt) {
     const G = this.G, i = G.input, J = this.J; this.t += dt; this.inv -= dt; this.chain -= dt; this.guard -= dt; this.cold -= dt; this.flash = max(0, this.flash - dt * 6); const act = G.state === 'play' && !G.cut;
     if (this.charges < this.maxCharges) { this.dashCd += dt; if (this.dashCd > this.step('wings', [1, .85, .8, .5]) * (this.K.dash || 1)) { this.charges++; this.dashCd = 0; } }
@@ -128,7 +160,7 @@ export class Hero {
       if (this.has('wings')) { for (let k = 0; k < 2; k++) G.fx.spark(this.pos.x, .8 + random(), this.pos.z, { c: 0x6affc8, v: 2, g: 1, s: .3, t: .7 }); for (const e of [...G.enemies]) if (!this.dashHit.has(e) && e.pos.distanceTo(this.pos) < 1.5 + e.rad) { this.dashHit.add(e); G.damage(e, this.step('wings', [0, 18, 28, 40]), this.pos, 5); } }
       if (this.dashT <= 0) { this.vel.multiplyScalar(.25); if (this.combo('gale')) { const { x, z } = this.pos; G.fx.ring(x, z, 3, 0x9fffe0, .4, .5); G.fx.slash(x, .9, z, this.yaw, 2.9, 1, 0, 0x9fffe0, .28); G.fx.slash(x, .9, z, this.yaw + PI, 2.9, 1, 0, 0x9fffe0, .28); G.fx.burst(x, .6, z, 18, { c: 0xbfffee, v: 8, up: 1 }); for (const e of [...G.enemies]) if (hypot(e.pos.x - x, e.pos.z - z) < 2.7 + e.rad) G.damage(e, 24 * this.power, this.pos, 6); } }
     } else {
-      const v = this.spT > 0 ? 0 : this.atk ? .8 : this.speed, k = min(1, dt * 13); this.vel.x += (mx * v - this.vel.x) * k; this.vel.z += (mz * v - this.vel.z) * k;
+      const v = this.spT > 0 ? 0 : this.atk ? this.K.gunner ? this.speed * .6 : .8 : this.speed, k = min(1, dt * 13); this.vel.x += (mx * v - this.vel.x) * k; this.vel.z += (mz * v - this.vel.z) * k;
       if (sp > .15 && !this.atk && this.spT <= 0) this.yaw = turn(this.yaw, atan2(mx, mz), min(1, dt * 14));
     }
     if (this.atk) {
@@ -141,6 +173,7 @@ export class Hero {
       if (u > .5 && !this.spDone) { this.spDone = true; G.buzz('special'); G.special(this); }
     }
     if (this.has('cannon') && act && !this.dead) { this.gunT -= dt; if (this.gunT <= 0) { const e = G.nearest(this.pos, 12); if (e) { this.gunT = this.step('cannon', [1, 1.35, 1.1, .85]); const ov = this.combo('over'); for (const s of [1, -1]) { const x = this.pos.x + cos(this.yaw) * .32 * s, z = this.pos.z - sin(this.yaw) * .32 * s; G.shoot({ own: true, x, y: 1.9, z, yaw: atan2(e.pos.x - x, e.pos.z - z), v: 15, r: .4, dmg: this.step('cannon', [0, 8, 13, 18]), T: 1.1, kind: 'bolt', pierce: ov, over: ov, c: ov ? 0xffd27a : 0x7af0ff }); } this.recoil = 1; sfx('shot'); } else this.gunT = .2; } }
+    if (this.K.shells && act && !this.dead && (this.shT -= dt) <= 0) { const e = G.nearest(this.pos, 11); this.shT = e ? this.K.shells : .2; if (e) this.salvo(atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z), true, 7); }
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; G.bound(this.pos, .55, true);
     for (const e of G.enemies) { const dx = this.pos.x - e.pos.x, dz = this.pos.z - e.pos.z, d = hypot(dx, dz) || 1, m = e.rad + .42; if (d < m && this.dashT <= 0) { this.pos.x += dx / d * (m - d); this.pos.z += dz / d * (m - d); } }
     this.pose(dt, sp); this.c.root.position.copy(this.pos); this.c.root.rotation.y = this.yaw; this.c.u.uFlash.value = this.flash * .7 + (this.inv > 0 && this.inv < .7 && !this.dashT && sin(this.t * 40) > 0 ? .25 : 0); this.core.material.opacity = .4 + .15 * sin(this.t * 4) + (this.gauge >= 100 ? .4 : 0);
@@ -159,18 +192,24 @@ export class Hero {
       if (n === 3) { rot(J.torso, a * .42, 0, 0, K); rot(J.armR, lerp(-3, -.75, (a + 1) / 2), .12, 0, K); rot(J.armL, lerp(-2.7, -.6, (a + 1) / 2), -.25, 0, K); y = q < .4 ? sin(q / .4 * PI) * .42 : 0; }
       else { const d = n === 1 ? a : -a; rot(J.torso, .16, d * .75, 0, K); rot(J.armR, -1.45, d * 1.05, 0, K); rot(J.armL, -.35, 0, .5 - d * .25, k); rot(J.head, 0, -d * .5, 0, K); }
       rot(J.foreR, -.12, 0, 0, K); rot(J.foreL, -.8, 0, 0, k); sw = -.1;
+      if (this.K.fist || this.K.cast) { // left, right, then both together
+        const o = q < .28 ? -ease(q / .28) : lerp(-1, 1, ease(clamp((q - .28) / .16, 0, 1))), u = (o + 1) / 2, out = u => [lerp(.5, -1.5, u), lerp(-2.1, -.05, u)], R = n === 2 ? .15 : u, W = n === 1 ? .15 : u, [a1, f1] = out(R), [a2, f2] = out(W); rot(J.torso, .14 + (n === 3 ? o * .22 : 0), n === 3 ? 0 : (n === 1 ? 1 : -1) * o * .55, 0, K); rot(J.armR, a1, n === 3 ? .1 : 0, -.1, K); rot(J.foreR, f1, 0, 0, K); rot(J.armL, a2, n === 3 ? -.1 : 0, .1, K); rot(J.foreL, f2, 0, 0, K); y = n === 3 && q < .4 ? sin(q / .4 * PI) * .3 : 0;
+      }
+      if (this.K.rifle) { const r = this.kick; rot(J.torso, .08 - r * .1, .22, 0, K); rot(J.armR, -1.35 - r * .16, .2, 0, K); rot(J.foreR, -.12, 0, 0, K); rot(J.armL, -1.15 - r * .1, -.62, 0, K); rot(J.foreL, -.45, 0, 0, K); rot(J.head, 0, -.2, 0, K); y = 0; sw = -.06 - r * .12; }
     } else {
       const h = .74 * run; rot(J.thighL, -s * h - .04, 0, .03, k); rot(J.thighR, s * h + .06, 0, -.03, k); rot(J.shinL, max(0, c) * 1.15 * run + .07, 0, 0, k); rot(J.shinR, max(0, -c) * 1.15 * run + .05, 0, 0, k);
       rot(J.torso, lean + sin(t * 2) * .012, s * .1 * run, 0, k); rot(J.head, -lean * .7, -s * .08 * run, 0, k); rot(J.armL, s * .6 * run - .05, 0, .1 + .02 * sin(t * 2), k); rot(J.armR, -s * .25 * run - .22, 0, -.14, k); rot(J.foreL, -.3 - .7 * run, 0, 0, k); rot(J.foreR, -.4, 0, 0, k); y = abs(c) * .07 * run + sin(t * 2) * .008;
     }
+    if (this.K.rifle && !this.atk && this.spT <= 0 && this.dashT <= 0) { const u = s * .06 * run; rot(J.armR, -.5 + u, .1, -.05, k); rot(J.foreR, -1, 0, 0, k); rot(J.armL, -.8 + u, -.5, .05, k); rot(J.foreL, -.85, 0, 0, k); sw = .1; }
+    this.kick = (this.kick || 0) * .84;
     if (this.c.flap) { // its own wings and feelers: they beat harder in a dash and lash out with a blow
-      const q = this.atk ? sin(clamp(this.atkT / this.atkD, 0, 1) * PI) : 0, z = this.own && this.has('wings') ? 1.3 : 1; flap(this.c, t, 1 + this.wingK * 1.6); for (const f of this.c.flap) { f.g.scale.setScalar(z * (this.id === 'tree' ? 1 + q * .5 : 1)); f.g.rotation.y += f.s * (this.wingK * .6 - (this.id === 'tree' ? q * 2 : 0)); }
+      const q = this.atk ? sin(clamp(this.atkT / this.atkD, 0, 1) * PI) : 0, z = this.own && this.has('wings') ? 1.3 : 1; flap(this.c, t, 1 + this.wingK * 1.6); for (const f of this.c.flap) { f.g.scale.setScalar(z * (this.id === 'tree' ? 1 + q * .5 : this.K.lash ? 1 + q * .25 : 1)); f.g.rotation.y += f.s * (this.wingK * .6 - (this.id === 'tree' ? q * 2 : q * (this.K.lash || 0))); }
     }
     else flap(this.c, t);
-    if (this.extra.tail) { this.extra.tail.rotation.y = sin(t * 2.6) * .25; this.extra.tail.rotation.x = -run * .35; } if (this.extra.saw) this.extra.saw.rotation.z -= dt * (this.atk ? 40 : 7); if (J.swirl) J.swirl.rotation.y -= dt * (6 + run * 6 + (this.atk ? 10 : 0)); if (!J.thighL) y += J.swirl || this.id === 'mage' ? .2 + sin(t * 2.4) * .08 : abs(sin(this.phase * .8)) * .16 * run;
-    b.position.y += (y - b.position.y) * min(1, dt * 22); w.rotation.x += (sw - w.rotation.x) * .4;
+    if (this.extra.tail) { this.extra.tail.rotation.y = sin(t * 2.6) * .25; this.extra.tail.rotation.x = -run * .35; } if (this.extra.saw) this.extra.saw.rotation.z -= dt * (this.atk ? 40 : 7); if (J.swirl) J.swirl.rotation.y -= dt * (6 + run * 6 + (this.atk ? 10 : 0)); if (!J.thighL) y += J.swirl || this.id === 'mage' || this.K.float ? .2 + sin(t * 2.4) * .08 : abs(sin(this.phase * .8)) * .16 * run;
+    b.visible = !((this.hide = (this.hide || 0) - dt) > 0); b.position.y += (y - b.position.y) * min(1, dt * 22); w.rotation.x += (sw - w.rotation.x) * .4;
     this.wingK += ((this.dashT > 0 ? 1 : 0) - this.wingK) * min(1, dt * 10); this.wings.forEach(g => { const q = g.userData.s; g.rotation.set(0, q * (.5 + sin(t * 2.4) * .1 + this.wingK * .75 + this.c.dr.a * .3) - this.c.dr.b * .2, q * (-.08 + sin(t * 2.4) * .05 + this.wingK * .2)); });
-    this.recoil = (this.recoil || 0) * .86; this.guns.forEach(g => { g.position.z = this.K.gun[2] - this.recoil * 55; });
+    this.recoil = (this.recoil || 0) * .86; this.guns.forEach(g => { g.position.z = this.K.gun[2] - this.recoil * 55; }); this.big?.forEach(g => { g.position.z = g.userData.z - this.recoil * 60; });
     const on = this.has('shield'), rd = this.guard <= 0; this.shield.visible = on; if (on) { const a = t * 1.7; this.shield.position.set(sin(a) * 1.05, 1.25, cos(a) * 1.05); this.shield.rotation.y = a; this.shield.material.opacity = rd ? .55 : .08; }
   }
 }

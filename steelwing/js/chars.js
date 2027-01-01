@@ -67,8 +67,9 @@ export function charMaterial(n, rim = 0x88bbff, rimPower = .55, gain = 1) {
       float su=uC.z-vR.z, sv=vy, sw=min(vR.w,1.);
       if(vR.w>1.5){ su=uA.z-(uA.x-vR.y)*uAk; sv=uA.w-(vR.z-uA.y); sw=1.6; }
       vec4 ts=art(on.x>0. ? su : uC.z+uC.w-su, sv);
-      float wf=pow(max(on.z,0.),2.5)+.02*step(0.,on.z), wb=pow(max(-on.z,0.),2.5)+.02*step(on.z,0.);
-      float ws=pow(abs(on.x),3.)*sw*smoothstep(.5,.95,ts.a)*2.2;
+      float hd=step(1.1,vR.w)*step(vR.w,1.4), k=mix(2.5,9.,hd); // a face takes each place from one drawing only
+      float wf=pow(max(on.z,0.),k)+.02*step(0.,on.z)*(1.-.9*hd), wb=pow(max(-on.z,0.),k)+.02*step(on.z,0.)*(1.-.9*hd);
+      float ws=pow(abs(on.x),k+.5)*sw*smoothstep(.5,.95,ts.a)*2.2;
       vec3 tx=(tf.rgb*wf+tb.rgb*wb+ts.rgb*ws)/(wf+wb+ws);
       if(uDye.w>0.){ float l=dot(tx,vec3(.3,.55,.15)); tx=mix(tx,mix(uDye.rgb*(.05+1.55*l),vec3(1.),smoothstep(.55,1.,l)*.75),uDye.w); }
       diffuseColor.rgb*=min(tx*uGain,vec3(1.));
@@ -83,7 +84,7 @@ export function charMaterial(n, rim = 0x88bbff, rimPower = .55, gain = 1) {
   return mat;
 }
 
-const CLOTH = { mage: [430, 26, 1], hood: [430, 24, 1.35], flame: [470, 16, .8] }; // robes and coat tails: where the cloth begins, how much it ripples, how loose it is
+const CLOTH = { mage: [430, 26, 1], hood: [430, 24, 1.35], flame: [470, 16, .8], king: [520, 18, .9], prophet: [400, 16, .9], seer: [420, 22, 1], witch: [420, 22, 1] }; // robes and coat tails: where the cloth begins, how much it ripples, how loose it is
 const PARENT = { head: 'torso', armR: 'torso', armL: 'torso', foreR: 'armR', foreL: 'armL', shinR: 'thighR', shinL: 'thighL' };
 export function makeChar(n, height, rim, rimPower, gain) {
   const { m, parts } = store[n], s = height / m.foot * 1.06;
@@ -100,7 +101,9 @@ export function makeChar(n, height, rim, rimPower, gain) {
 }
 // Friends who picked the same hero each get a colour of their own; the first keeps the original.
 const C = { red: ['빨강', 0xff4a3a], blue: ['파랑', 0x3d84ff], green: ['초록', 0x35d06a], violet: ['보라', 0xa866ff], gold: ['노랑', 0xffc02e] }, set = s => s.split(' ').map(k => ({ name: C[k][0], c: C[k][1] }));
-const COOL = set('red green violet'), WARM = set('blue green violet'), DARK = set('green gold blue'), SETS = { flame: WARM, tree: WARM, viking: WARM, horned: WARM, beast: WARM, rust: WARM, mage: DARK, hood: DARK };
+const COOL = set('red green violet'), WARM = set('blue green violet'), DARK = set('green gold blue'), SETS = { flame: WARM, tree: WARM, viking: WARM, horned: WARM, beast: WARM, rust: WARM, mage: DARK, hood: DARK, crimson: WARM, titan: WARM, bolt: WARM, toy: WARM, duck: DARK, spider: DARK, king: set('red green blue'), seer: DARK, witch: DARK, soldier: set('red blue violet'), ranger: set('red gold violet'), prophet: set('red blue violet'), robo: set('green violet gold') };
+// what is not on screen gives its picture back to the graphics chip; it is sent again when needed
+export function rest(keep) { for (const n in store) if (!keep.has(n)) store[n].tex.dispose(); }
 export const dyeOf = (id, i) => i > 0 && (SETS[id] || COOL)[i - 1] || null;
 export function dye(h, i) { // h: a Hero; i: 0 for the original, or 1 to 3
   const d = dyeOf(h.id, i); i = d ? i : 0; if ((h.skin || 0) === i) return; h.skin = i; const c = new THREE.Color(d ? d.c : 0xffffff); h.c.u.uDye.value.set(c.r, c.g, c.b, d ? .78 : 0);

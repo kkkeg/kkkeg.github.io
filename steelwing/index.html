@@ -48,7 +48,7 @@
 
 <section id="title" class="screen" hidden>
   <div class="top"><h1>강철 날개</h1><p id="record"></p></div>
-  <div class="chooser"><button id="bPrev" aria-label="이전 기체"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2v20L4 12z"/></svg></button><div><strong id="heroName"></strong><span id="heroText"></span></div><button id="bNext" aria-label="다음 기체"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v20l13-10z"/></svg></button></div>
+  <div class="chooser"><button id="bPrev" aria-label="이전 기체"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2v20L4 12z"/></svg></button><button id="bAll" aria-label="캐릭터 전체 보기"><strong id="heroName"></strong><span id="heroText"></span><em>전체 보기</em></button><button id="bNext" aria-label="다음 기체"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v20l13-10z"/></svg></button></div>
   <div class="seg" data-k="level" role="group" aria-label="난이도"></div>
   <div class="row2"><button id="bStart" class="main" data-first>출격</button><button id="bFriends" class="sub">친구와</button><button id="bShop" class="sub">정비소</button><button id="bBook" class="sub">도감</button><button id="bSet" class="sub">설정</button></div>
   <p class="keys" id="how" role="status"></p>
@@ -67,7 +67,7 @@
     <label id="nickRow">내 이름 <input id="nick" maxlength="10" autocomplete="off" placeholder="파일럿"></label>
     <div id="roomNo" hidden><span>방 번호</span><strong></strong></div>
     <form id="codeRow" novalidate hidden><input id="code" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="방 번호 4자리" aria-label="방 번호 4자리"><button id="bCode" class="sub">들어가기</button></form>
-    <div id="heroRow" hidden><button id="bHeroL" class="sub" aria-label="이전 캐릭터">◀</button><i class="face"></i><div><strong></strong><span></span></div><button id="bHeroR" class="sub" aria-label="다음 캐릭터">▶</button></div>
+    <div id="heroRow" hidden><button id="bHeroL" class="sub" aria-label="이전 캐릭터">◀</button><button id="bAll2" aria-label="캐릭터 전체 보기"><i class="face"></i><span class="who"><strong></strong><span></span><em>전체 보기</em></span></button><button id="bHeroR" class="sub" aria-label="다음 캐릭터">▶</button></div>
     <div id="partyList"></div>
     <div id="lvParty" class="opt" hidden><div class="seg" data-k="level" role="group" aria-label="난이도"></div><p></p></div>
     <button id="bGo" class="main" hidden>시작</button>
@@ -75,6 +75,7 @@
     <div class="two"><div id="invite" hidden></div><button id="bLink" class="sub" hidden>초대 링크</button><button id="bLeave" class="sub">처음으로</button></div>
   </div>
 </section>
+<section id="roster" class="screen" hidden><div class="panel"><h2>캐릭터 고르기</h2><p id="rosterText"></p><div id="rosterList"></div><button id="bRosterX" class="sub">닫기</button></div></section>
 <section id="pick" class="screen" hidden><h2 id="pickHead"></h2><div id="cards"></div><button id="bRoll" class="sub" hidden></button></section>
 <section id="pause" class="screen" hidden><div class="panel"><h2>일시정지</h2><button id="bResume" class="main" data-first>계속하기</button>
   <form class="opt" id="saveRow" novalidate hidden><strong>저장</strong><div id="saveLine"><input id="saveName" maxlength="14" autocomplete="off" placeholder="세이브 이름" aria-label="세이브 이름"><button id="bSave" class="sub">저장</button></div><p id="saveText" role="status"></p></form>

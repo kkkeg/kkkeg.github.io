@@ -1,4 +1,5 @@
 import { harbor, tower, temple, wood } from './maps2.js';
+import { themed, toys, beach, pond, chapel, acid, nest, altar, crowsNest, palace } from './maps3.js';
 // Five more places, each in four versions: three rooms on the way and the boss's own ground.
 import * as THREE from 'three';
 import { rnd, canvas, tex, L, B, add, halo, speckle, makeGate, lights, follow, scrap, hangar, bones, reef, roots } from './world.js';
@@ -91,20 +92,29 @@ function sky(v) {
 // A and C are captains of the first and the third kind.
 const own = f => [0, 1, 2, 3].map(v => () => f(v));
 export const STAGES = [
-  { name: '버려진 땅', boss: 'tree', rooms: [hangar, bones, reef, roots], cast: ['can', 'mush', 'bomb'], waves: [['a3', 'a3 b1', 'a2 b1 c1'], ['a3 b1', 'c3 a1', 'a3 b2', 'A b2 c1'], ['b2 c2', 'a3 c2', 'a4 b2', 'A c2']] },
-  { name: '바이킹 항구', boss: 'viking', rooms: own(harbor), cast: ['crab', 'parrot', 'barrel'], waves: [['a3 b1', 'c2 b1', 'a2 b2'], ['a3 b2', 'c3 b1', 'A b2'], ['c2 a2', 'b3 a2', 'C a2 b1']] },
-  { name: '마왕성', boss: 'horned', rooms: own(castle), cast: ['armor', 'candle', 'bat'], waves: [['a4 c1', 'c3 b1', 'A a2'], ['b3 a2', 'c3 a2', 'A c2 b1'], ['c4', 'a4 b3', 'A c2 a1']] },
-  { name: '별의 탑', boss: 'mage', rooms: own(tower), cast: ['chess', 'book', 'cat'], waves: [['a2 b2', 'c3 b1', 'A b2'], ['b3 c1', 'a3 c1', 'C b3'], ['c4', 'b4 a1', 'A c2 b1']] },
-  { name: '고철장', boss: 'rust', rooms: own(scrap), cast: ['crane', 'drone', 'dog'], waves: [['c2 a2', 'a4 b1', 'c3 b1'], ['C a3', 'c2 b3', 'a4 c2'], ['c3 b2', 'A c2', 'C A b1']] },
-  { name: '가라앉은 신전', boss: 'shark', rooms: own(temple), cast: ['turtle', 'jelly', 'puffer'], waves: [['a3 b2', 'c4', 'a3 b2 c1'], ['b3 c2', 'A c3', 'a4 b2'], ['c3 a3', 'A b3', 'A a2 c2']] },
-  { name: '얼음 동굴', boss: 'dragon', rooms: own(ice), cast: ['snow', 'ice', 'peng'], waves: [['b3 a2', 'c2 b2', 'a4 b2'], ['c3 b2', 'C b2', 'a3 c2 b1'], ['b4 c1', 'A b3', 'C a2 b2']] },
-  { name: '그림자 숲', boss: 'hood', rooms: own(wood), cast: ['pump', 'lamp', 'fox'], waves: [['a4 b2', 'c3 b2', 'A c2'], ['c4 b1', 'a5 b2', 'A b3'], ['c3 b3', 'A c3', 'C A b2']] },
-  { name: '화산', boss: 'beast', rooms: own(volcano), cast: ['imp', 'magma', 'boar'], waves: [['a3 b2', 'c3 a1', 'A a2 b1'], ['a5 b2', 'C b2', 'c3 b3'], ['c3 a2', 'A C', 'a3 b3 c2']] },
-  { name: '구름 유적', boss: 'storm', rooms: own(sky), cast: ['beetle', 'cloud', 'mantis'], waves: [['b4 a1', 'c3 b2', 'a3 b2'], ['A b3', 'a3 c2', 'c4 b3'], ['A C', 'c4 b3', 'A C c2']] },
+  { name: '버려진 땅', boss: 'tree', rooms: [hangar, bones, reef, roots], cast: ['can', 'mush', 'bomb'], waves: [['a3', 'a3 b1', 'a2 b1 c1'], ['a3 b1', 'c3 a1', 'a3 b2', 'A b2 c1'], ['b2 c2', 'a3 c2', 'a4 b2', 'A c2']], set: 0, trick: 0 },
+  { name: '무지개 장난감 공장', boss: 'toy', rooms: themed(scrap, toys), cast: ['can', 'drone', 'chess'], waves: [['a3 b1', 'c2 b1', 'a3 b2'], ['a4 b1', 'c3 b2', 'A b2'], ['c2 a3', 'b3 a2', 'A c2']], set: 10, trick: 4, tint: [1.35, 1.05, 1.3], tag: '장난감' },
+  { name: '바이킹 항구', boss: 'viking', rooms: own(harbor), cast: ['crab', 'parrot', 'barrel'], waves: [['a3 b1', 'c2 b1', 'a2 b2'], ['a3 b2', 'c3 b1', 'A b2'], ['c2 a2', 'b3 a2', 'C a2 b1']], set: 1, trick: 1 },
+  { name: '물놀이 해변', boss: 'pup', rooms: themed(harbor, beach), cast: ['crab', 'jelly', 'peng'], waves: [['a3 b1', 'c3 b1', 'a3 b2'], ['a3 b2', 'c3 a2', 'A b2'], ['c4', 'b3 a2', 'A c2 b1']], set: 11, trick: 5, tint: [1, 1.12, 1.3], tag: '물놀이' },
+  { name: '마왕성', boss: 'horned', rooms: own(castle), cast: ['armor', 'candle', 'bat'], waves: [['a4 c1', 'c3 b1', 'A a2'], ['b3 a2', 'c3 a2', 'A c2 b1'], ['c4', 'a4 b3', 'A c2 a1']], set: 2, trick: 2 },
+  { name: '검은 연못', boss: 'duck', rooms: themed(ice, pond), cast: ['armor', 'ice', 'boar'], waves: [['a3 b2', 'c2 b1', 'A a2'], ['b3 a2', 'c3 a1', 'A c2 b1'], ['c3 b2', 'a4 b2', 'A c2 a1']], set: 12, trick: 8, tint: [0.95, 0.62, 0.62], tag: '검은' },
+  { name: '별의 탑', boss: 'mage', rooms: own(tower), cast: ['chess', 'book', 'cat'], waves: [['a2 b2', 'c3 b1', 'A b2'], ['b3 c1', 'a3 c1', 'C b3'], ['c4', 'b4 a1', 'A c2 b1']], set: 3, trick: 3 },
+  { name: '가라앉은 예배당', boss: 'prophet', rooms: themed(temple, chapel), cast: ['imp', 'book', 'bat'], waves: [['a3 b2', 'c3 b1', 'A b2'], ['b3 c2', 'a4 c1', 'C b2'], ['c3 a3', 'b4 a2', 'A c2 b1']], set: 13, trick: 2, tint: [0.72, 1.2, 0.85], tag: '교단의' },
+  { name: '고철장', boss: 'rust', rooms: own(scrap), cast: ['crane', 'drone', 'dog'], waves: [['c2 a2', 'a4 b1', 'c3 b1'], ['C a3', 'c2 b3', 'a4 c2'], ['c3 b2', 'A c2', 'C A b1']], set: 4, trick: 4 },
+  { name: '독 분지', boss: 'chimera', rooms: themed(volcano, acid), cast: ['beetle', 'mush', 'dog'], waves: [['b3 a2', 'c2 b2', 'a3 b2'], ['c3 b2', 'a3 c2', 'A b3'], ['c3 a2', 'A b2', 'C a2 b2']], set: 14, trick: 4, tint: [0.8, 1.25, 1], tag: '변종' },
+  { name: '가라앉은 신전', boss: 'shark', rooms: own(temple), cast: ['turtle', 'jelly', 'puffer'], waves: [['a3 b2', 'c4', 'a3 b2 c1'], ['b3 c2', 'A c3', 'a4 b2'], ['c3 a3', 'A b3', 'A a2 c2']], set: 5, trick: 5 },
+  { name: '거미 둥지', boss: 'spider', rooms: themed(wood, nest), cast: ['mantis', 'lamp', 'beetle'], waves: [['a3 b2', 'c3 b1', 'A b2'], ['a4 b2', 'c3 a2', 'C b3'], ['c3 b3', 'A c2', 'A C b1']], set: 15, trick: 7, tint: [1.15, 0.7, 0.85], tag: '거미줄' },
+  { name: '얼음 동굴', boss: 'dragon', rooms: own(ice), cast: ['snow', 'ice', 'peng'], waves: [['b3 a2', 'c2 b2', 'a4 b2'], ['c3 b2', 'C b2', 'a3 c2 b1'], ['b4 c1', 'A b3', 'C a2 b2']], set: 6, trick: 6 },
+  { name: '예언의 제단', boss: 'seer', rooms: themed(tower, altar), cast: ['chess', 'candle', 'cat'], waves: [['a3 b2', 'c4', 'A b2'], ['c4 b2', 'a3 b3', 'C b3'], ['c3 b3', 'A c3', 'A C b2']], set: 16, trick: 3, tint: [1.2, 0.8, 1.1], tag: '예언된' },
+  { name: '그림자 숲', boss: 'hood', rooms: own(wood), cast: ['pump', 'lamp', 'fox'], waves: [['a4 b2', 'c3 b2', 'A c2'], ['c4 b1', 'a5 b2', 'A b3'], ['c3 b3', 'A c3', 'C A b2']], set: 7, trick: 7 },
+  { name: '까마귀 성', boss: 'witch', rooms: themed(sky, crowsNest), cast: ['pump', 'cloud', 'parrot'], waves: [['a4 b1', 'c3 b2', 'a3 b2 c1'], ['a5 b2', 'c4 a2', 'A b3'], ['b4 c2', 'A c3 b1', 'A C b2']], set: 17, trick: 9, tint: [0.82, 0.66, 1.05], tag: '까마귀의' },
+  { name: '화산', boss: 'beast', rooms: own(volcano), cast: ['imp', 'magma', 'boar'], waves: [['a3 b2', 'c3 a1', 'A a2 b1'], ['a5 b2', 'C b2', 'c3 b3'], ['c3 a2', 'A C', 'a3 b3 c2']], set: 8, trick: 8 },
+  { name: '구름 유적', boss: 'storm', rooms: own(sky), cast: ['beetle', 'cloud', 'mantis'], waves: [['b4 a1', 'c3 b2', 'a3 b2'], ['A b3', 'a3 c2', 'c4 b3'], ['A C', 'c4 b3', 'A C c2']], set: 9, trick: 9 },
+  { name: '암흑 왕궁', boss: 'king', rooms: themed(castle, palace), cast: ['armor', 'magma', 'fox'], waves: [['a4 b2', 'c4 b1', 'A c2'], ['a5 b2', 'c3 b3', 'A C'], ['c5 b2', 'A C b2', 'A C a2 b2']], set: 18, trick: 2, tint: [0.7, 0.58, 0.95], tag: '왕의' },
 ];
 export const stageOf = tier => STAGES[tier % STAGES.length];
 // After every boss has fallen once, the same bosses come back on different ground.
 export const placeOf = (tier, i) => STAGES[(tier + Math.floor(tier / STAGES.length)) % STAGES.length].rooms[i];
-export const setOf = tier => (tier + Math.floor(tier / STAGES.length)) % STAGES.length, DUEL_SET = [0, 2, 6, 8, 9];
+export const setOf = tier => STAGES[(tier + Math.floor(tier / STAGES.length)) % STAGES.length].set, DUEL_SET = [0, 2, 6, 8, 9];
 export const DUEL = [hangar, () => castle(3), () => ice(1), () => volcano(1), () => sky(0)];
 export function parse(s, cast) { const n = {}, elites = []; for (const q of s.split(' ')) { const k = cast['abc'.indexOf(q[0].toLowerCase())]; if (q[0] < 'a') elites.push(k); else n[k] = +q.slice(1); } return { n, elites }; }

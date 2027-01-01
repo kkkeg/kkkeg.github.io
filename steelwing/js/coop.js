@@ -7,10 +7,10 @@ import { KINDS, Minion } from './minions.js';
 import { sfx } from './sound.js';
 import { unleash } from './specials.js';
 import { byId } from './upgrades.js';
-import { dye, dyeOf } from './chars.js';
+import { dye, dyeOf, charReady } from './chars.js';
 import { KINDS_OF_ROOM } from './runs.js';
 const { sin, cos, min, max, hypot, atan2, abs, random, PI } = Math, $ = s => document.querySelector(s);
-const ST = ['rise', 'move', 'wind', 'act', 'stun', 'vanish', 'rush', 'die', 'sleep', 'walk', 'rest', 'slam', 'charge', 'saws', 'shell', 'stabs', 'rain', 'laser', 'stomp', 'call', 'cut', 'wave', 'spikes', 'shade', 'breath', 'tail', 'leap', 'icicle', 'claws', 'lava', 'eyes', 'whirl', 'storms', 'pull', 'axes', 'chop', 'horn', 'prism', 'stars', 'blink', 'rays', 'tide', 'geyser', 'knives', 'clones'], KN = Object.keys(KINDS), SH = ['orb', 'eye', 'saw', 'cres', 'ice', 'axe'], FX = ['warnCircle', 'warnLine', 'ring', 'burst', 'slash', 'pillar', 'zap', 'row'];
+const ST = ['rise', 'move', 'wind', 'act', 'stun', 'vanish', 'rush', 'die', 'sleep', 'walk', 'rest', 'slam', 'charge', 'saws', 'shell', 'stabs', 'rain', 'laser', 'stomp', 'call', 'cut', 'wave', 'spikes', 'shade', 'breath', 'tail', 'leap', 'icicle', 'claws', 'lava', 'eyes', 'whirl', 'storms', 'pull', 'axes', 'chop', 'horn', 'prism', 'stars', 'blink', 'rays', 'tide', 'geyser', 'knives', 'clones', 'board', 'roll', 'feathers', 'grasp', 'sweep', 'sting', 'arms', 'crows', 'cage'], KN = Object.keys(KINDS), SH = ['orb', 'eye', 'saw', 'cres', 'ice', 'axe'], FX = ['warnCircle', 'warnLine', 'ring', 'burst', 'slash', 'pillar', 'zap', 'row'];
 const RK = KINDS_OF_ROOM, r0 = w => num(w.r, 0, 4) | 0;
 const SHOT = { orb: { y: 1.15, r: .32, T: 3, soft: true }, eye: { y: .95, r: .34, T: 5, soft: true }, saw: { y: .8, r: .6, T: 4, bounce: 1 }, cres: { y: 1, r: .55, T: 3 }, ice: { y: 1, r: .36, T: 2.6, soft: true }, axe: { y: .9, r: .6, T: 3.4, bounce: 1 } }, CAP = 64; // added to the number of a captain
 const num = (v, a = -1e4, b = 1e4) => { v = +v; return v > a ? v < b ? v : b : a; }; // also turns NaN into a
@@ -36,6 +36,7 @@ class Ally extends Hero {
     if (hypot(this.nx - this.pos.x, this.nz - this.pos.z) > 4) this.pos.set(this.nx, 0, this.nz);
   }
   strike() {
+    if (this.K.gunner) { this.fire(false); if (this.atk === 3 && this.has('wave')) this.G.shoot({ own: true, fake: true, x: this.pos.x, y: 1, z: this.pos.z, yaw: this.yaw, v: 13, r: 1.05, dmg: 0, T: .85, pierce: true, kind: 'wave', c: this.slashC }); return; } if (this.K.salvo && this.atk === 3) this.salvo(this.yaw, false);
     const G = this.G, n = this.atk, big = n === 3, x = this.pos.x, z = this.pos.z; G.fx.slash(x, 1.15, z, this.yaw, (this.reach + (big ? .35 : 0)) * 1.05, n === 2 ? -1 : 1, big ? 0 : n === 2 ? -.22 : .22, this.slashC, big ? .3 : .22); sfx('swing');
     if (big && this.has('wave')) G.shoot({ own: true, fake: true, x, y: 1, z, yaw: this.yaw, v: 13, r: 1.05, dmg: 0, T: .85, pierce: true, kind: 'wave', c: this.slashC });
   }
@@ -44,6 +45,7 @@ class Ally extends Hero {
     if (this.dashT > 0) { this.dashT -= dt; if ((this.ghostT -= dt) <= 0) { this.ghostT = .05; G.fx.ghost(this.c, this.has('wings') ? 0x40e0a0 : this.K.col[1]); } }
     if (this.atk) { this.atkT += dt; const k = this.atkT / this.atkD; if (!this.hitDone && k > (this.atk === 3 ? .46 : .36)) { this.hitDone = true; this.strike(); } if (k >= 1) this.atk = 0; }
     if (this.spT > 0) { this.spT -= dt; if (this.spT < .75 && !this.spDone) { this.spDone = true; unleash(G, this, false); } }
+    if (this.K.shells && G.state === 'play' && !this.dead && (this.shT -= dt) <= 0) { const e = this.foe ? G.hero : G.nearest(this.pos, 11), ok = e && !e.dead && hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 11; this.shT = ok ? this.K.shells : .3; if (ok) this.salvo(atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z), false); }
     if (this.has('cannon') && G.state === 'play' && !this.dead && (this.gunT -= dt) <= 0) { const e = this.foe ? G.hero : G.nearest(this.pos, 12); if (e && !e.dead && hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 12) { this.gunT = 1.35; this.recoil = 1; for (const s of [1, -1]) { const x = this.pos.x + cos(this.yaw) * .32 * s, z = this.pos.z - sin(this.yaw) * .32 * s; G.shoot({ own: true, fake: true, x, y: 1.9, z, yaw: atan2(e.pos.x - x, e.pos.z - z), v: 15, r: .4, dmg: 0, T: 1.1, kind: 'bolt', c: 0x7af0ff }); } } else this.gunT = .3; }
     this.pose(dt, 0); this.c.root.position.copy(this.pos); this.c.root.rotation.y = this.yaw; this.c.u.uFlash.value = this.flash * .7; this.core.material.opacity = .45;
   }
@@ -80,7 +82,7 @@ export class Coop {
     dye(h, this.skin(s.me)); for (const a of this.allies) a.wear(this.skin(a.peer));
     if (this.ph !== 'lobby') {
       for (const a of [...this.allies]) if (!fr.some(f => f.peer === a.peer)) { this.allies.splice(this.allies.indexOf(a), 1); G.enemies = G.enemies.filter(e => e !== a); a.remove(); G.toast(`${a.name} 님이 나갔습니다`, this.duel ? '' : '남은 사람끼리 이어갑니다'); if (this.duel) return this.X.leave(`${a.name} 님이 나갔습니다`); }
-      for (const f of fr) { const i = f.d.i; if (!i || !Array.isArray(f.d.s) || (this.party && !this.party.includes(f.peer))) continue; const id = HEROES[i.h] ? i.h : 'hero'; let a = this.allies.find(q => q.peer === f.peer); if (a && a.id !== id) { a.remove(); this.allies.splice(this.allies.indexOf(a), 1); a = null; } if (!a && G.ready) { a = new Ally(G, id, f.peer, nick(i.n), this.duel); this.allies.push(a); } if (a) { a.picked = +i.k || 0; const was = a.away || 0; a.away = s.away(f) ? was + dt : 0; if (was <= 1 && a.away > 1) { a.told = true; if (!this.duel) G.toast(`${a.name} 님이 자리를 비웠습니다`, '돌아오면 바로 이어서 합니다', 2200); } else if (!a.away && a.told) { a.told = false; if (!this.duel) G.toast(`${a.name} 님이 돌아왔습니다`, '', 1600); } if (f.fresh) { a.sync(f.d.s, (Array.isArray(i.m) ? i.m : []).filter(m => byId(m))); } if (this.duel && !G.enemies.includes(a)) G.enemies.push(a); } f.fresh = false; }
+      for (const f of fr) { const i = f.d.i; if (!i || !Array.isArray(f.d.s) || (this.party && !this.party.includes(f.peer))) continue; const id = HEROES[i.h] ? i.h : 'hero'; let a = this.allies.find(q => q.peer === f.peer); if (a && a.id !== id) { a.remove(); this.allies.splice(this.allies.indexOf(a), 1); a = null; } if (!a && charReady(id)) { a = new Ally(G, id, f.peer, nick(i.n), this.duel); this.allies.push(a); } if (a) { a.picked = +i.k || 0; const was = a.away || 0; a.away = s.away(f) ? was + dt : 0; if (was <= 1 && a.away > 1) { a.told = true; if (!this.duel) G.toast(`${a.name} 님이 자리를 비웠습니다`, '돌아오면 바로 이어서 합니다', 2200); } else if (!a.away && a.told) { a.told = false; if (!this.duel) G.toast(`${a.name} 님이 돌아왔습니다`, '', 1600); } if (f.fresh) { a.sync(f.d.s, (Array.isArray(i.m) ? i.m : []).filter(m => byId(m))); } if (this.duel && !G.enemies.includes(a)) G.enemies.push(a); } f.fresh = false; }
       if (this.host) this.lead(dt); else this.follow(s.seen.get(s.hostPeer)?.d?.w, dt);
       if (!this.duel) this.rescue(dt);
     } else if (!this.host) this.follow(s.seen.get(s.hostPeer)?.d?.w, dt);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SHEET, PIECE } from './gearmap.js';
 const { sin, PI } = Math, geos = {}; let solid, glass;
 // How far each drawn piece ripples at its tip; whatever is not listed is stiff.
-const FLEX = { dragonWing: 16, mageWing: 24, darkWing: 18, wave: 22, bugWing: 5, bugWing2: 5, vikTent: 16, vikTent2: 16, hoodTent: 18, hoodTent2: 18, armA: 20, armB: 14, armC: 10, armD: 10, armE: 16, armF: 8, armG: 10, armH: 10, armI: 12 }, clock = { value: 0 };
+const FLEX = { dragonWing: 16, mageWing: 24, darkWing: 18, wave: 22, bugWing: 5, bugWing2: 5, vikTent: 16, vikTent2: 16, hoodTent: 18, hoodTent2: 18, armA: 20, armB: 14, armC: 10, armD: 10, armE: 16, armF: 8, armG: 10, armH: 10, armI: 12, rgWing: 3, tentEye: 16, tentBig: 18, spTail: 10, spWing: 16, chBat: 16, chTail: 10, seHorn: 14, seArm: 10, seBlade: 10, wiWing: 20, wiLow: 18, wiArm: 8 }, clock = { value: 0 };
 export const tickGear = t => { clock.value = t % 3600; };
 const ripple = m => { m.onBeforeCompile = s => { s.uniforms.gT = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aF; uniform float gT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nif(aF>0.){ float q=length(position.xy), o=modelMatrix[3].x+modelMatrix[3].z*1.7; transformed.z+=aF*(sin(q*.021-gT*5.5+o)+.5*sin(q*.037-gT*8.3+position.y*.02+o)); transformed.y+=aF*.3*sin(q*.018-gT*4.1+o); }'); }; m.customProgramCacheKey = () => 'ripple'; return m; };
 // Loose things trail behind whoever wears them: a soft spring pulled by speed and by turning.
@@ -24,6 +24,8 @@ export function piece(n, k = 1, bend = 0, clear = false) {
 function pair(c, part, n, side, [x, y, z], k, bend, open, sway, speed, clear, tilt = 0) {
   c.flap ||= []; for (const s of [1, -1]) { const g = new THREE.Group(), m = piece(n, k, bend, clear); m.scale.x = s * side; m.rotation.z = -s * tilt; g.add(m); g.position.set(s * x, y, z); c.J[part].add(g); c.flap.push({ g, s, open, sway, speed, o: c.flap.length * .35 }); }
 }
+// a single piece that is drawn on one side and trails behind
+function lone(c, part, n, side, [x, y, z], k, bend, open, sway, speed) { c.flap ||= []; const g = new THREE.Group(); g.add(piece(n, k, bend)); g.position.set(x, y, z); c.J[part].add(g); c.flap.push({ g, s: side, open, sway, speed, o: c.flap.length * .35 }); }
 export function flap(c, t, k = 1) { const w = drape(c, t); if (!c.flap) return; const on = c.u.uDis.value < .5; for (const f of c.flap) { const a = sin(t * f.speed - f.o); f.g.visible = on; f.g.rotation.set(-w.a * .1, f.s * (f.open + a * f.sway * k + w.a * .34) - w.b * .22, f.s * a * f.sway * .35 * k - w.b * .1); } }
 // Something to hold: the drawing's tip points away from the grip, like the built blades.
 export function held(n, k, turn = PI / 2, grip) {
@@ -50,5 +52,15 @@ export function wear(kind, c) { // returns nothing; everything hangs on c
     }
   }
   if (kind === 'horned') P('darkWing', 1, [22, 165, -70], 1.25, 90, .2, .22, 2.6, false, .42);
+  if (kind === 'azure') P('azWing', 1, [34, 250, -95], 1, 60, .2, .16, 2.8);
+  if (kind === 'ranger') P('rgWing', 1, [62, 215, -95], .95, 30, .3, .05, 1.8);
+  if (kind === 'duck') P('darkWing', 1, [22, 175, -75], 1.3, 90, .2, .22, 2.6, false, .42);
+  if (kind === 'spider') { P('spWing', 1, [40, 170, -60], 1.05, 90, .3, .2, 2.5); lone(c, 'torso', 'spTail', -1, [0, -10, -60], 1, 90, 1.05, .2, 1.6); }
+  if (kind === 'chimera') { P('chWing', 1, [40, 225, -95], 1.1, 80, .22, .16, 2.3); P('chBat', -1, [45, 70, -85], 1.05, 70, .35, .22, 2.9); lone(c, 'torso', 'chTail', 1, [0, -20, -70], 1, 90, 1, .2, 1.7); }
+  if (kind === 'prophet') { P('tentEye', 1, [95, 330, -75], 1.1, -30, .25, .16, 1.6); P('tentBig', 1, [95, 355, -45], 1, 50, .25, .18, 1.9); }
+  if (kind === 'seer') { P('seHorn', 1, [105, 320, -60], 1.1, 40, .2, .12, 1.7, true); P('seArm', 1, [105, 250, -45], 1.1, 30, .15, .2, 2.1); P('seBlade', 1, [120, 70, -55], 1.15, 30, .2, .2, 1.9, true); }
+  if (kind === 'witch') { P('wiWing', 1, [50, 320, -105], 1.25, 90, .25, .24, 2.7); P('wiLow', 1, [60, 240, -110], 1.25, 80, .35, .22, 2.4); P('wiArm', 1, [110, 330, -50], 1.1, 20, .15, .1, 1.8); }
+  if (kind === 'blade') { const s = piece('bladeShield', .86, 30); s.position.set(34, -110, 62); s.rotation.y = .3; J.foreL.add(s); }
+  if (kind === 'toy') { const f = piece('flower', 1); f.position.set(16, -185, 30); f.rotation.x = .9; J.foreL.add(f); }
   if (kind === 'silver') { const s = piece('shield', .56, 30); s.position.set(30, -118, 58); s.rotation.y = .3; J.foreL.add(s); }
 }

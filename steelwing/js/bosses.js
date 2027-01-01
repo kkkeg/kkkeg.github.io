@@ -99,10 +99,10 @@ export class Lord {
     else if (on && this.st !== 'sleep' && !h.dead) {
       this.e += dt; const e = this.e;
       if (this.st === 'walk') { this.face(0, min(1, dt * 5)); if (d > D.near * .8) { mv = 1; this.step(D.spd * (this.rage ? 1.25 : 1), dt); } if (this.stT <= 0) this.next(d); }
-      else if (this.st === 'rest') { if (this.stT <= 0) { this.soft = 0; this.st = 'walk'; this.stT = this.rage ? .35 : .8; } }
+      else if (this.st === 'rest') { if (this.stT <= 0) { this.soft = 0; this.st = 'walk'; this.stT = this.rage ? .35 : D.breath || .8; } }
       else { M.run(this, e, dt); if (e > M.T(this)) { this.st = 'rest'; this.soft = M.tired ? 1 : 0; this.stT = M.tired ? M.tired * (this.rage ? .85 : 1) : .45; } }
       if (this.hp < this.maxHp * this.kits * .25) { this.kits--; G.drop((random() - .5) * 9, (random() - .5) * 9); G.tell('수리 상자', '초록 상자를 주우면 체력이 30 찹니다', 1800); }
-      if (!this.rage && this.hp < this.maxHp * .5) { this.rage = true; this.rageAt = G.runT; this.st = 'rest'; this.soft = 0; this.stT = 1.6; this.i = -1; u.uGlow.value = 2; G.hush(); G.cry('roar'); G.quake(.9); G.wx.ring(p.x, p.z, 10, this.K.col, .9); G.wx.pillar(p.x, p.z, this.K.col, 7); G.tell(...D.rage); }
+      if (!this.rage && this.hp < this.maxHp * (D.wake || .5)) { this.rage = true; this.rageAt = G.runT; this.st = 'rest'; this.soft = 0; this.stT = 1.6; this.i = -1; u.uGlow.value = 2; G.hush(); G.cry('roar'); G.quake(.9); G.wx.ring(p.x, p.z, 10, this.K.col, .9); G.wx.pillar(p.x, p.z, this.K.col, 7); G.tell(...D.rage); }
     }
     const S = this.st, e = this.e, A = MOVES[S]; if (A && on) { A.look?.(this, e, dt); const r = A.hot?.(this, e), q = G.hero; if (r && !q.dead && hypot(q.pos.x - p.x, q.pos.z - p.z) < r) q.hurt(A.hit, p); if (r && (S === 'cut' || S === 'rush' || S === 'roll') && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = .05; G.fx.ghost(this.c, this.K.col); } }
     const gh = A?.ghost; u.uDis.value = gh && e < gh[1] + .25 ? e < gh[1] ? min(.98, e / gh[1] * 1.6) : max(0, .98 - (e - gh[1]) * 5) : 0; if (this.w) this.w.visible = u.uDis.value < .5; if (!this.net || mv) G.bound(p, this.rad);

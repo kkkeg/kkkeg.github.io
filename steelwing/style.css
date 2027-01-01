@@ -158,3 +158,4 @@ body.two #toast { top: 56%; }
 @media (max-height: 700px) { #end.told #endStats div:nth-child(6) { display: none; } #end.told #endStats div { padding-block: 5px; } }
 @media (max-height: 420px) { #end.told #endStats div:nth-child(n+3) { display: none; } #end.told .panel { gap: 6px; padding-block: 8px 10px; } }
 #cap > div { flex: 1; } #bCap { pointer-events: auto; flex: none; min-height: 44px; padding: 6px 12px; font-size: 14px; color: #fff; background: #33454f; border-radius: 4px 10px 4px 10px; }
+#slotNote.warn { color: #ffb09a; font-weight: 700; }

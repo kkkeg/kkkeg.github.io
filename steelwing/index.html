@@ -42,6 +42,7 @@
 </div>
 <div id="doors"></div>
 <div id="toast" role="status"></div>
+<div id="hold" hidden><div class="panel"><strong></strong><p>다른 앱을 보고 있습니다. 돌아오면 바로 이어집니다.</p><button id="bHold" class="sub">방 나가기</button></div></div>
 <div id="tut" hidden role="status"><small></small><strong></strong><p></p><div><i></i></div><button id="bSkip">건너뛰기</button></div>
 <div id="card"><strong>눈알 나무 괴물</strong><span>둥지의 주인</span></div>
 
@@ -69,7 +70,7 @@
     <button id="bLink" class="main" hidden>친구에게 링크 보내기</button>
     <button id="bGo" class="main" hidden>시작</button>
     <div id="makeRow" class="two"><button id="bParty" class="main">파티 만들기</button><button id="bDuel" class="main">대결 만들기</button></div>
-    <form id="codeRow" hidden><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="방 코드" aria-label="방 코드"><button id="bCode" class="sub">들어가기</button></form>
+    <form id="codeRow" novalidate hidden><input id="code" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="방 번호 4자리" aria-label="방 번호 4자리"><button id="bCode" class="sub">들어가기</button></form>
     <div class="two"><div id="invite" hidden></div><button id="bLeave" class="sub">처음으로</button></div>
   </div>
 </section>

@@ -17,7 +17,7 @@ import { unleash } from './specials.js';
 import { LEVELS, BUZZ, canBuzz, setBuzz, buzz } from './options.js';
 import { Post } from './post.js';
 import { Weather } from './weather.js';
-import { linked, openLink, joinLink, cleanCode } from './link.js';
+import { linked, openLink, joinLink, cleanCode, recall, forget } from './link.js';
 import { startAudio, setSound, setMood, pauseAudio, sfx } from './sound.js';
 
 const $ = s => document.querySelector(s), { sin, cos, PI, min, max, hypot, atan2, random } = Math;
@@ -57,7 +57,7 @@ const G = {
   },
   // ---- seen by everyone in a party: effects and hits that come from monsters
   get live() { return this.state === 'play' || (!!this.coop && this.state !== 'over' && this.state !== 'ended'); },
-  aim(e) { if (!this.coop) return this.hero; if (!e.tgt || e.tgt.dead || e.tgt.gone || this.t > e.tgtT) { e.tgtT = this.t + 1 + random(); const a = [this.hero, ...this.allies].filter(h => !h.dead); e.tgt = a.sort((p, q) => hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) - hypot(q.pos.x - e.pos.x, q.pos.z - e.pos.z))[e.boss ? random() * a.length | 0 : 0] || this.hero; } return e.tgt; },
+  aim(e) { if (!this.coop) return this.hero; if (!e.tgt || e.tgt.dead || e.tgt.gone || e.tgt.away || this.t > e.tgtT) { e.tgtT = this.t + 1 + random(); const a = [this.hero, ...this.allies].filter(h => !h.dead && !h.away); e.tgt = a.sort((p, q) => hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) - hypot(q.pos.x - e.pos.x, q.pos.z - e.pos.z))[e.boss ? random() * a.length | 0 : 0] || this.hero; } return e.tgt; },
   cry(n) { this.coop?.cast('cry', n); sfx(n); }, quake(a) { this.coop?.cast('qk', a); this.shake(a); }, tell(a, b, T = 2600) { this.coop?.cast('tell', a, b, T); this.toast(a, b, T); },
   area(x, z, r, d, from = { x, z }, kick) { this.coop?.cast('ar', x, z, r, d, from.x, from.z, kick ? 1 : 0); this.smite(x, z, r, d, from, kick); },
   smite(x, z, r, d, from, kick) { const h = this.hero; if (hypot(h.pos.x - x, h.pos.z - z) < r && h.hurt(d, from) && kick) { h.vel.x *= 2; h.vel.z *= 2; } },
@@ -121,7 +121,7 @@ async function boot() {
   G.fx = new FX(G.scene); post = new Post(renderer); G.sky = new Weather(G.scene, calm); setHero('hero');
   for (let i = 0; i < 22; i++) { const el = document.createElement('b'); $('#nums').append(el); nums.push({ el, t: 0, x: 0, y: 0, z: 0, s: 1 }); }
   for (let i = 0; i < 10; i++) { const el = document.createElement('i'); el.hidden = true; $('#edge').append(el); edge.push(el); }
-  resize(); addEventListener('resize', resize); bindInput(); title(); $('#load').hidden = true; requestAnimationFrame(frame); fromLink();
+  resize(); addEventListener('resize', resize); bindInput(); title(); $('#load').hidden = true; requestAnimationFrame(frame); comeBack() || fromLink();
 }
 const draw = () => post.render(G.scene, cam);
 function setRes() { renderer.setPixelRatio(pr); post.size(W * pr, H * pr); G.fx.pm.uniforms.h.value = H * pr / (2 * Math.tan(cam.fov * PI / 360)); }
@@ -290,7 +290,7 @@ function tutUI() { const u = G.tut, L = u && LESSON[u.i]; $('#tut').hidden = !L;
 // ---------------------------------------------------------------- friends
 // The lobby is everyone who has this page open; a waiting group is announced in its host's presence.
 let lob = { room: undefined, mine: null, msg: '' }, uiT = 0, uiKey = '';
-const COOP = { fresh, inDoor, arrive, enter, offer, roomIn, openGate, cleared, nextRoom, fade() { const f = $('#fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; f.classList.remove('on'); }, leave(msg) { title(); openParty(msg); }, wearKit, crew: () => saved('crew'), hold() { G.state = 'wait'; show(null); } };
+const COOP = { fresh, inDoor, arrive, enter, offer, roomIn, openGate, cleared, nextRoom, fade() { const f = $('#fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; f.classList.remove('on'); }, leave(msg) { title(); openParty(msg); }, lobby(msg) { G.tier = 0; G.menu = false; G.cut = null; enter(0); setMood('calm'); $('#fade').classList.remove('on'); openParty(msg); }, wearKit, crew: () => saved('crew'), hold() { G.state = 'wait'; show(null); } };
 const myName = () => nick(store.get('nick', '') || '파일럿');
 function openParty(msg = '') {
   G.state = 'party'; lob.msg = msg; uiKey = ''; show('party'); $('#nick').value = store.get('nick', ''); if (linked()) lob.room = LINK; if (lob.room === undefined) lobby().then(r => { lob.room = r; if (G.state === 'party') partyUI(); }); partyUI();
@@ -308,8 +308,13 @@ const makeRoom = mode => enterRoom(async () => {
   const c = Array.from({ length: 8 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[random() * 31 | 0]).join(''), r = await lob.room.join('g-' + c), k = new Coop(G, COOP, r, '', mode, myName()); k.code = c; return k;
 });
 const joinRoom = q => enterRoom(async () => { if (lob.room.link) { const r = await joinLink(q.c), k = new Coop(G, COOP, r, r.hostId, r.mode, myName()); k.code = q.c; return k; } return new Coop(G, COOP, await lob.room.join('g-' + q.c), q.peer, q.m, myName()); });
-function joinCode(v) { const c = cleanCode(v); if (c.length !== 5) { lob.msg = '방 코드는 영어 글자 5개입니다.'; partyUI(); return; } joinRoom({ c }); }
-function fromLink() { const c = linked() && cleanCode(location.hash.slice(1)); if (!c || c.length !== 5 || G.coop) return; try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address stays */ } if (G.state !== 'title' && G.state !== 'party') return; openParty(); $('#code').value = c.toUpperCase(); joinCode(c); }
+function joinCode(v) { const c = cleanCode(v); if (c.length !== 4) { lob.msg = '방 번호는 숫자 4자리입니다.'; partyUI(); return; } joinRoom({ c }); }
+function fromLink() { const c = linked() && cleanCode(location.hash.slice(1)); if (!c || c.length !== 4 || G.coop) return; try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address stays */ } if (G.state !== 'title' && G.state !== 'party') return; openParty(); $('#code').value = c; joinCode(c); }
+// The browser threw the page away while another app was open: go back into the same room by itself.
+function comeBack() {
+  const m = linked() && recall(); if (!m || location.hash.length > 1) { forget(); return false; } openParty(); enterRoom(async () => { const r = m.host ? await openLink(m.mode === 'duel' ? 'duel' : 'party', m) : await joinLink(m.code, m, () => G.state === 'party'), k = new Coop(G, COOP, r, m.host ? '' : r.hostId, r.mode, myName()); k.code = m.code; return k; });
+  lob.msg = '하던 방으로 돌아가는 중입니다.'; uiKey = ''; partyUI(); const t = setInterval(() => { if (lob.busy) return; clearInterval(t); if (G.coop?.host && G.state === 'party') { lob.msg = '방이 그대로 열려 있습니다. 친구가 다시 모이면 시작을 눌러 이어 하세요.'; partyUI(); setTimeout(() => { lob.msg = ''; }, 15000); } }, 300); return true;
+}
 async function sendLink() {
   const c = G.coop; if (!c?.code) return; const url = location.origin + location.pathname + location.search + '#' + c.code, text = `${c.name} 님이 강철 날개 ${c.duel ? '1대1 대결' : '파티'}에 불렀습니다.`;
   if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title: '강철 날개', text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
@@ -321,16 +326,22 @@ function startRoom() { if (!roomReady()) return; if (!G.coop.duel && saved('crew
 function partyTick(dt) { if ((uiT -= dt) > 0) return; uiT = .3; partyUI(); }
 function partyUI() {
   if (G.state !== 'party') return; const c = G.coop, R = lob.room, box = $('#partyList'), rooms = c ? [] : openRooms(), full = c && c.size >= c.max; if (c?.host) { const v = full ? null : { c: c.code, m: c.mode, n: c.size, h: c.name }; if (JSON.stringify(v) !== JSON.stringify(lob.mine)) shownRooms(v); }
-  const ppl = c ? [{ n: c.name, h: G.hero.id, me: 1, host: c.host, r: G.all }, ...c.s.friends().filter(f => c.host ? c.admit().includes(f.peer) : !c.party || c.party.includes(f.peer)).map(f => ({ n: nick(f.d.i?.n), h: f.d.i?.h, host: f.peer === c.s.hostPeer, r: f.d.i?.r }))] : [];
+  const ppl = c ? [{ n: c.name, h: G.hero.id, me: 1, host: c.host, r: G.all }, ...c.s.friends().filter(f => c.host ? c.admit().includes(f.peer) : !c.party || c.party.includes(f.peer)).map(f => ({ n: nick(f.d.i?.n), h: f.d.i?.h, host: f.peer === c.s.hostPeer, r: f.d.i?.r, z: c.s.away(f) }))] : [];
   const key = JSON.stringify([R === undefined ? 0 : R ? 1 : 2, lob.busy, lob.msg, rooms, ppl, c?.mode, G.hero.id, G.lvI, R?.connected?.()]); if (key === uiKey) return; uiKey = key;
-  $('#partyHead').textContent = c ? c.duel ? '1대1 대결' : '파티' : '친구와 하기'; $('#partyMsg').textContent = lob.msg || (lob.busy && R?.link ? '연결하는 중입니다.' : R?.link && !c ? '방을 만들어 친구에게 링크를 보내거나, 받은 방 코드를 넣으세요.' : R?.link && c.host && ppl.length < 2 ? `방 코드는 ${c.code.toUpperCase()}입니다. 친구가 링크를 누르면 바로 들어옵니다.` : R === undefined ? '연결하는 중입니다.' : !R ? '지금 화면에서는 친구와 연결할 수 없습니다. Claude에 로그인한 상태로 링크를 열어 주세요.' : c ? c.host ? ppl.length < 2 ? '친구가 이 화면을 열면 방 목록에 보입니다.' : '모두 모이면 시작하세요.' : '방장이 시작하기를 기다리고 있습니다.' : rooms.length ? '들어갈 방을 고르거나 새로 만드세요.' : '열린 방이 없습니다. 방을 만들고 친구를 초대하세요.');
+  $('#partyHead').textContent = c ? c.duel ? '1대1 대결' : '파티' : '친구와 하기'; $('#partyMsg').textContent = lob.msg || (lob.busy && R?.link ? '연결하는 중입니다.' : R?.link && !c ? '방을 만들어 친구에게 링크를 보내거나, 받은 방 번호를 넣으세요.' : R?.link && c.host && ppl.length < 2 ? `방 번호는 ${c.code}입니다. 친구가 링크를 누르거나 이 번호를 넣으면 들어옵니다.` : R === undefined ? '연결하는 중입니다.' : !R ? '지금 화면에서는 친구와 연결할 수 없습니다. Claude에 로그인한 상태로 링크를 열어 주세요.' : c ? c.host ? ppl.length < 2 ? '친구가 이 화면을 열면 방 목록에 보입니다.' : '모두 모이면 시작하세요.' : '방장이 시작하기를 기다리고 있습니다.' : rooms.length ? '들어갈 방을 고르거나 새로 만드세요.' : '열린 방이 없습니다. 방을 만들고 친구를 초대하세요.');
   box.textContent = ''; for (const q of rooms) { const b = document.createElement('button'), a = document.createElement('strong'), d = document.createElement('span'); a.textContent = q.name + '의 방'; d.textContent = q.m === 'duel' ? '1대1 대결' : `파티 ${q.n}/4명`; b.append(a, d); b.onclick = () => joinRoom(q); b.disabled = !!lob.busy; box.append(b); }
-  for (const q of ppl) { const b = document.createElement('div'), a = document.createElement('strong'), d = document.createElement('span'); a.textContent = q.n + (q.me ? ' (나)' : ''); d.textContent = `${HEROES[q.h]?.name || ''}${q.host ? ', 방장' : ''}${q.r ? '' : ', 불러오는 중'}`; b.append(a, d); box.append(b); }
+  for (const q of ppl) { const b = document.createElement('div'), a = document.createElement('strong'), d = document.createElement('span'); a.textContent = q.n + (q.me ? ' (나)' : ''); d.textContent = `${HEROES[q.h]?.name || ''}${q.host ? ', 방장' : ''}${q.z ? ', 자리 비움' : q.r ? '' : ', 불러오는 중'}`; b.append(a, d); box.append(b); }
   $('#lvParty').hidden = !c || c.duel; $('#lvParty .seg').hidden = !c?.host; $('#lvParty p').textContent = c?.host ? '' : `난이도: ${LEVELS[G.lvI].name}`; segUI(); $('#nickRow').hidden = !R || (!!c && !R.link); $('#codeRow').hidden = !R?.link || !!c; $('#bCode').disabled = !!lob.busy; $('#bLink').hidden = !R?.link || !c?.host || full; $('#bLink').className = ppl.length > 1 ? 'sub' : 'main'; $('#makeRow').hidden = !!c || !R; for (const i of ['#bParty', '#bDuel']) $(i).disabled = !!lob.busy; $('#bGo').hidden = !c?.host; $('#bGo').disabled = !(ppl.length > 1 && ppl.every(q => q.r)); $('#invite').hidden = !R || R.link || (c && !c.host); $('#bLeave').textContent = c ? '방 나가기' : '처음으로';
 }
+let lock = null; function awake() { // the screen must not switch itself off in the middle of a shared game
+  const want = !!G.coop && !document.hidden; if (want && !lock && navigator.wakeLock) { lock = { release() { } }; navigator.wakeLock.request('screen').then(l => { lock = l; l.onrelease = () => { if (lock === l) lock = null; }; }).catch(() => { lock = { release() { } }; }); } else if (!want && lock) { lock.release?.(); lock = null; }
+}
+function holdUI() { const c = G.coop, n = c && G.state !== 'pick' && G.state !== 'ended' && G.state !== 'party' ? c.held : '', e = $('#hold'); if (e.hidden !== !n) { e.hidden = !n; if (n) { releaseAll(); $('#hold strong').textContent = `${n} 님을 기다리는 중`; } } return !!n; }
 function bindParty() {
+  const ci = $('#code'); ci.addEventListener('input', () => { const v = cleanCode(ci.value); if (v !== ci.value) ci.value = v; }); ci.addEventListener('paste', e => { const v = cleanCode(e.clipboardData?.getData('text')); e.preventDefault(); if (v) ci.value = v; });
   $('#bFriends').onclick = () => { if (!owned.has(IDS[heroI])) { heroI = max(0, IDS.indexOf(store.get('last', 'hero'))); pickHero(0); } openParty(); }; $('#bParty').onclick = () => makeRoom('party'); $('#bDuel').onclick = () => makeRoom('duel'); $('#bGo').onclick = startRoom; $('#bLeave').onclick = () => G.coop ? leaveRoom() : title(); $('#nick').oninput = e => { store.set('nick', e.target.value.trim() ? nick(e.target.value) : ''); if (G.coop) G.coop.name = myName(); }; $('#bLink').onclick = sendLink; $('#codeRow').onsubmit = e => { e.preventDefault(); joinCode($('#code').value); }; addEventListener('hashchange', fromLink);
-  let t0 = 0; setInterval(() => { const t = performance.now(), dt = min(2, (t - t0) / 1000); t0 = t; if (document.hidden && G.coop?.ph === 'lobby') G.coop.tick(dt); }, 1000); // the waiting room stays open while its host is in another app
+  let t0 = 0; setInterval(() => { const t = performance.now(), dt = min(2, (t - t0) / 1000); t0 = t; if (document.hidden && G.coop) { if (G.coop.ph === 'lobby') G.coop.tick(dt); else G.coop.s.tick(dt); } awake(); }, 1000); // friends go on seeing us while we are in another app
+  document.addEventListener('visibilitychange', () => { if (!G.coop) return; G.coop.sleep(document.hidden); pauseAudio(document.hidden); releaseAll(); awake(); }); $('#bHold').onclick = () => G.coop && title();
 }
 function coopEnd(w, go, again) {
   const c = G.coop, d = c.duel; go.hidden = d || !c.host || !(w || saved('crew')); go.toggleAttribute('data-first', !go.hidden); again.hidden = !c.host; again.textContent = d ? '다시 대결' : '1단계부터 새로'; again.className = go.hidden ? 'main' : 'sub'; again.toggleAttribute('data-first', go.hidden); $('#bHome').textContent = '방 나가기';
@@ -403,7 +414,7 @@ function sim(dt) {
   G.fx.update(dt); G.room.update(dt, G.t, h.pos); tickGear(G.t); G.sky.update(G.t, h.pos, hypot(h.vel.x, h.vel.z));
 }
 function camera(dt) {
-  const pal = G.hero.dead && G.coop && !G.coop.duel && G.allies.find(a => !a.dead), h = pal ? pal.pos : G.hero.pos, port = W < H, a = W / H; let k = 1 - Math.exp(-dt * 6);
+  const pal = G.hero.dead && G.coop && !G.coop.duel && G.allies.find(a => !a.dead && !a.away), h = pal ? pal.pos : G.hero.pos, port = W < H, a = W / H; let k = 1 - Math.exp(-dt * 6);
   if (G.state === 'party') { goalL.set(h.x, 1.1, h.z); const t = calm ? 0 : G.t * .2; goalE.set(h.x + sin(t) * 8, 3, h.z + cos(t) * 8); }
   else if (G.state === 'book') { const t = calm ? 0 : G.t * .2, tall = (KINDS[show3d?.kind]?.show || 2.3) / 2.4, T2 = 2 * Math.tan(cam.fov * PI / 360), f = clamp($('#book .panel').getBoundingClientRect().top / H, .24, .7), d = port ? 2.75 * tall / f / T2 : 6.2 * tall; goalL.set(port ? 0 : -1.5, port ? 1.28 * tall - (.5 - f / 2) * d * T2 : 1.2 * tall, 5); goalE.set(sin(.1) * d, 2.1, 5 + cos(.1) * d); }
   else if (G.state === 'title') { const t = calm ? 0 : G.t * .25, d = port ? 6.6 : 6.2; goalL.set(h.x + (port ? 0 : -1.5), port ? .75 : 1.25, h.z); goalE.set(h.x + sin(.1 + sin(t) * .55) * d, 2.2, h.z + cos(.1 + sin(t) * .55) * d); }
@@ -429,7 +440,7 @@ function modsUI() { const h = G.hero; $('#mods').innerHTML = [...h.mods].map(m =
 function hud(dt) {
   const cut = !!G.cut || G.state === 'equip'; if (cut !== wasCut) document.body.classList.toggle('cut', wasCut = cut);
   const h = G.hero; for (const n of nums) { if (n.t > 0) { n.t -= dt; n.y += dt * 1.6; tmp.set(n.x, n.y, n.z).project(cam); const q = min(1, n.t / .3), pop = 1 + max(0, n.t - .62) * 4; n.el.style.opacity = q; n.el.style.transform = `translate(${(tmp.x * .5 + .5) * W}px,${(-tmp.y * .5 + .5) * H}px) translate(-50%,-50%) scale(${n.s * pop})`; } else if (n.el.style.opacity !== '0') n.el.style.opacity = 0; }
-  for (const a of G.allies) { tmp.set(a.pos.x, a.h + .55, a.pos.z).project(cam); const on = (G.state === 'play' || G.state === 'over') && !G.cut && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1; a.tag.hidden = !on || !!a.foe; if (on && !a.foe) { a.tag.style.transform = `translate(${(tmp.x * .5 + .5) * W}px,${(-tmp.y * .5 + .5) * H}px) translate(-50%,-100%)`; a.bar.style.setProperty('--h', a.hp / a.maxHp); const t = a.dead && !a.foe ? a.help > 0 ? `구조 ${a.help}%` : '옆에 서서 구조' : ''; if (a.note.textContent !== t) a.note.textContent = t; } }
+  for (const a of G.allies) { tmp.set(a.pos.x, a.h + .55, a.pos.z).project(cam); const on = (G.state === 'play' || G.state === 'over') && !G.cut && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1; a.tag.hidden = !on || !!a.foe; if (on && !a.foe) { a.tag.style.transform = `translate(${(tmp.x * .5 + .5) * W}px,${(-tmp.y * .5 + .5) * H}px) translate(-50%,-100%)`; a.bar.style.setProperty('--h', a.hp / a.maxHp); const t = a.away > 1 ? '자리 비움' : a.dead && !a.foe ? a.help > 0 ? `구조 ${a.help}%` : '옆에 서서 구조' : ''; if (a.note.textContent !== t) a.note.textContent = t; } }
   const foe = G.coop?.duel && G.state === 'play' ? G.allies[0] : null, b = foe || (G.boss && G.boss.st !== 'sleep' && !G.boss.gone && G.state !== 'ended' ? G.boss : null), key = [h.dead ? h.downT * 10 | 0 : -1, Math.ceil(h.hp), h.gauge | 0, h.charges, h.maxCharges, (h.dashCd * 10 | 0), b ? Math.ceil(b.hp) : -1, b?.tired ? 1 : 0].join(); if (key === hudKey) return; hudKey = key;
   $('#hp i').style.transform = `scaleX(${h.hp / h.maxHp})`; $('#hpN').textContent = Math.ceil(h.hp); $('#hp').classList.toggle('low', h.hp <= 30); $('#bSp').style.setProperty('--g', h.gauge / 100); $('#bSp').classList.toggle('full', h.gauge >= 100); $('#bDash').classList.toggle('empty', h.charges < 1); $('#pips').innerHTML = h.maxCharges > 1 ? Array.from({ length: h.maxCharges }, (_, i) => `<i class="${h.charges > i ? 'on' : ''}"></i>`).join('') : '';
   $('#boss').hidden = !b; if (b) { $('#boss i').style.transform = `scaleX(${b.hp / b.maxHp})`; $('#boss em').textContent = b.tired ? '빈틈! 피해 1.6배' : ''; }
@@ -447,7 +458,7 @@ function frame(now) {
   acc += raw; if (++cnt >= 60) { const a = acc / cnt; acc = cnt = 0; if (a > .027 && G.state === 'play') { if (++slowN >= 2) { slowN = 0; if (pr > 1.5) { pr = max(1.5, pr - .35); setRes(); } else if (post.on > 1) post.on = 1; else if (pr > 1) { pr = max(1, pr - .35); setRes(); } else if (post.on) { post.on = 0; G.sky.g.visible = false; } else if (shadowsOn) { shadowsOn = false; lightsOff(); } else if (pr > .7) { pr -= .15; setRes(); } } } else slowN = 0; }
 }
 function step(dt) {
-  readInput(); if (G.coop) G.coop.tick(dt); if (G.state === 'party') partyTick(dt); let s = dt; if (G.state === 'pause') s = 0; else if (G.stopT > 0) { G.stopT -= dt; s = dt * .06; } if (G.slow > 0) { G.slow -= dt; if (!G.coop) s *= .3; } if (s) sim(s); camera(G.state === 'pause' ? 0 : dt); hud(dt); arrow(); offscreen(); doorsUI(dt);
+  readInput(); if (G.coop) G.coop.tick(dt); if (G.state === 'party') partyTick(dt); let s = dt; if (holdUI() || G.state === 'pause') s = 0; else if (G.stopT > 0) { G.stopT -= dt; s = dt * .06; } if (G.slow > 0) { G.slow -= dt; if (!G.coop) s *= .3; } if (s) sim(s); camera(G.state === 'pause' ? 0 : dt); hud(dt); arrow(); offscreen(); doorsUI(dt);
 }
 window.__game = { offerTest: () => offer("다음 방에 가져갈 장비를 고르세요", () => roomIn()), practice, openShop, setDoors, launch, slotGo, openParty, makeRoom, joinRoom, leaveRoom, lobbyState: () => lob, resume, saved, G, step, begin, title, enter, roomIn, openBook, pickHero, setHero, owned, seen, take, byId, render: draw, post: () => post, info: () => renderer.info.render, pause, openGate };
 boot().catch(e => { console.error(e); $('#load').hidden = false; $('#bar').hidden = true; $('#load span').textContent = '게임을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'; });

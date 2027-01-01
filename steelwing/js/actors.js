@@ -1,0 +1,249 @@
+// Playable heroes and the final boss: posing and behaviour. Game state arrives through G.
+import * as THREE from 'three';
+import { makeChar } from './chars.js';
+import { halo } from './world.js';
+import { sfx } from './sound.js';
+import { COMBOS } from './upgrades.js';
+import { wear, held, flap } from './gear.js';
+import { dress } from './minions.js';
+const { sin, cos, PI, min, max, abs, atan2, hypot, random } = Math;
+export const clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
+export const turn = (a, b, k) => a + atan2(sin(b - a), cos(b - a)) * k;
+export const rot = (j, x, y, z, k) => { if (!j) return; const r = j.rotation; r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.z += (z - r.z) * k; };
+
+export function blade(len, w, color, edge, glow, hilt) {
+  const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-w * .5, 0); s.lineTo(-w * .62, -len * .78); s.lineTo(w * .1, -len); s.lineTo(w * .62, -len * .7); s.lineTo(w * .5, 0);
+  const o = { depth: .05, bevelEnabled: true, bevelSize: .025, bevelThickness: .03, bevelSegments: 1 };
+  const B = new THREE.Group(), core = new THREE.Mesh(new THREE.ExtrudeGeometry(s, o), new THREE.MeshLambertMaterial({ color, emissive: glow || 0, emissiveIntensity: glow ? .85 : 0 })); core.castShadow = true; core.rotation.y = PI / 2; core.position.x = -.025; B.add(core);
+  if (edge) { const e = new THREE.Mesh(core.geometry, new THREE.MeshBasicMaterial({ color: edge, transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false })); e.rotation.y = PI / 2; e.scale.set(1.5, 1.05, 2.4); e.position.set(-.06, .02, 0); B.add(e); g.userData.edge = e.material; }
+  g.add(B); g.userData.blade = B; g.userData.core = core.material;
+  const hm = new THREE.MeshLambertMaterial({ color: hilt }), gd = new THREE.Mesh(new THREE.BoxGeometry(.12, .12, w * 2.9), hm), gr = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .42, 8), new THREE.MeshLambertMaterial({ color: 0x23272f })); gr.position.y = .2; gd.castShadow = true; g.add(gd, gr);
+  if (edge) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.1), new THREE.MeshBasicMaterial({ color: 0x9ff4ff })); gem.scale.x = .8; g.add(gem); }
+  return g;
+}
+
+let ringGeo; export const ring = (c, r) => { ringGeo ||= new THREE.RingGeometry(.84, 1, 36).rotateX(-PI / 2); const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.position.y = .03; m.scale.setScalar(r); return m; };
+
+function golden() {
+  const g = held('gold', 1.35, .15, [11, -10, 78, 0x3a2c22]), core = new THREE.MeshLambertMaterial({ color: 0xffb03a, emissive: 0xe0701a, emissiveIntensity: .8 }), edge = new THREE.MeshBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false }), B = g.userData.blade;
+  const a = new THREE.Mesh(new THREE.BoxGeometry(34, 360, 9).translate(0, -250, 0), core), b = new THREE.Mesh(new THREE.BoxGeometry(110, 470, 40).translate(0, -260, 0), edge), p = new THREE.Mesh(new THREE.OctahedronGeometry(19), core); a.castShadow = true; p.position.y = 84; B.add(a, b); g.add(p); Object.assign(g.userData, { core, edge }); return g;
+}
+function hammer() {
+  const g = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c }), B = new THREE.Group(), add = (geo, m, y, p = B) => { const q = new THREE.Mesh(geo, m); q.position.y = y; q.castShadow = true; p.add(q); return q; };
+  add(new THREE.CylinderGeometry(.05, .05, 1.5, 8), L(0x3c4450), -.55, g); const steel = L(0xaab2b8), gold = L(0xc79a4a), core = new THREE.MeshLambertMaterial({ color: 0x59c8f0, emissive: 0x2aa6e0, emissiveIntensity: .9 }), edge = new THREE.MeshBasicMaterial({ color: 0x35d6ee, transparent: true, opacity: .1, blending: THREE.AdditiveBlending, depthWrite: false });
+  add(new THREE.BoxGeometry(.4, .46, .78), steel, -1.3); for (const z of [-.4, .4]) add(new THREE.BoxGeometry(.48, .54, .12), gold, -1.3).position.z = z; add(new THREE.BoxGeometry(.43, .2, .34), core, -1.3); add(new THREE.BoxGeometry(.5, .58, 1), edge, -1.3).castShadow = false; g.add(B);
+  Object.assign(g.userData, { blade: B, core, edge }); return g;
+}
+// Offsets are in sheet pixels from the pivot of the part they hang on.
+export const HEROES = {
+  hero: { name: '강철 날개', text: '빠르기, 힘, 체력이 고른 기체', sp: '관통 광선', hp: 120, spd: 5.7, pow: 1, tempo: 1, reach: 2.35, h: 2.25, rim: 0x8fd8ff, gain: 1, hand: [-29, -182, 4], back: [58, 215, -112], gun: [92, 318, -70], core: [1.58, .26], col: [0x3f8fe8, 0x1f7fd8, 0x35d6ee], beam: 0x35c6ff },
+  flame: { name: '불꽃 영웅', text: '황금 검에 베인 적이 불타며 계속 피해를 입음', sp: '불꽃 폭발', hp: 105, spd: 5.5, pow: .94, tempo: 1, reach: 2.45, h: 2.4, rim: 0xffb070, gain: 1.25, hand: [-35, -150, 5], back: [60, 150, -115], gun: [168, 215, -25], core: [1.3, .32], col: [0xffb03a, 0xe0701a, 0xff9a3a], beam: 0xff8a2a, gold: true, burn: 3.6 },
+  silver: { name: '은빛 기사', text: '느리지만 망치가 묵직하고 체력이 많음', sp: '대지 강타', how: '눈알 나무 괴물을 쓰러뜨리면 열립니다', hp: 130, spd: 5.1, pow: 1.32, tempo: .8, reach: 2.5, h: 2.4, rim: 0xffe6b0, gain: 1, hand: [-30, -205, 5], back: [62, 215, -128], gun: [98, 372, -80], core: [1.66, .3], col: [0x59c8f0, 0x2aa6e0, 0xffd27a], beam: 0xffc24a, hammer: true },
+  // villains: each can be played once it has been beaten, at a hero's size and with one talent of its own
+  tree: { name: '눈알 나무 괴물', text: '느리지만 체력이 가장 많고 조금씩 스스로 회복', sp: '뿌리 솟구치기', how: '1단계 보스를 쓰러뜨리면 열립니다', hp: 150, spd: 4.9, pow: 1.12, tempo: .9, reach: 2.7, h: 2.9, rim: 0xffb090, gain: 1.3, hand: [0, 0, 0], back: [70, 520, -110], gun: [150, 560, -40], core: [1.5, .5], col: [0xe0382a, 0xa01c10, 0xff5a4a], beam: 0xff3a2a, regen: .8, villain: true },
+  viking: { name: '해골 바이킹', text: '큰 칼이 묵직하고 세 번째 공격이 더 아픔', sp: '회전 도끼', how: '2단계 보스를 쓰러뜨리면 열립니다', hp: 125, spd: 5.4, pow: 1.14, tempo: .95, reach: 2.45, h: 2.35, rim: 0xffb27a, gain: 1.8, hand: [-32, -170, 4], back: [60, 205, -115], gun: [110, 320, -70], core: [1.5, .32], col: [0xffa04a, 0xd0601a, 0xffb06a], beam: 0xff9a3a, finish: 1.3, villain: true },
+  horned: { name: '마왕', text: '체력은 적지만 빠르고, 벨 때마다 체력을 흡수', sp: '그림자 난무', how: '3단계 보스를 쓰러뜨리면 열립니다', hp: 85, spd: 6.1, pow: .98, tempo: 1.18, reach: 2.45, h: 2.45, rim: 0xff8a6a, gain: 1.7, hand: [-35, -195, 5], back: [60, 205, -120], gun: [96, 345, -85], core: [1.6, .3], col: [0xe0382a, 0xc01c10, 0xff5a3a], beam: 0xff4a2a, drain: .3, villain: true },
+  mage: { name: '무지개 마법사', text: '체력이 적지만 필살기가 빨리 차고 검이 길음', sp: '별 비', how: '4단계 보스를 쓰러뜨리면 열립니다', hp: 90, spd: 5.5, pow: 1, tempo: 1.05, reach: 2.7, h: 2.35, rim: 0xc98cff, gain: 1.4, hand: [-75, -175, 25], thin: .11, back: [50, 215, -100], gun: [100, 330, -60], core: [1.45, .3], col: [0xc08aff, 0x8a4af0, 0xd0a0ff], beam: 0xb06cff, charge: 1.45, villain: true },
+  rust: { name: '고철 로봇', text: '톱으로 베고, 받는 피해가 4분의 1 줄어듦', sp: '톱날 폭풍', how: '5단계 보스를 쓰러뜨리면 열립니다', hp: 120, spd: 5, pow: 1.2, tempo: .88, reach: 2.4, h: 2.5, rim: 0xffc080, gain: 1.7, hand: [-22, -218, 0], back: [70, 215, -150], gun: [120, 350, -70], core: [1.6, .45], col: [0xffa04a, 0xc05a1a, 0xffa85a], beam: 0xff8a3a, tough: .75, villain: true },
+  shark: { name: '상어 인간', text: '이빨 같은 손톱으로 할퀴고 벨 때마다 체력을 흡수', sp: '해일', how: '6단계 보스를 쓰러뜨리면 열립니다', hp: 120, spd: 5.6, pow: 1.04, tempo: 1.08, reach: 2.3, h: 2.45, rim: 0xc8f4ff, gain: 1.8, hand: [-30, -190, 5], back: [55, 205, -110], gun: [115, 320, -70], core: [1.5, .35], col: [0x4fd8e8, 0x1a98b0, 0x6fe8ff], beam: 0x4fe0f0, drain: .22, villain: true },
+  dragon: { name: '뼈 용', text: '얼음 검에 베인 졸개가 잠깐 느려짐', sp: '얼음 숨결', how: '7단계 보스를 쓰러뜨리면 열립니다', hp: 110, spd: 5.6, pow: 1.08, tempo: 1, reach: 2.45, h: 2.6, rim: 0x9fe0ff, gain: 1.1, hand: [-30, -190, 5], back: [55, 205, -110], gun: [100, 340, -80], core: [1.65, .25], col: [0xbfeaff, 0x4fb0e8, 0x8fe0ff], beam: 0x6fd0ff, chill: true, villain: true },
+  hood: { name: '두건 암살자', text: '가장 빠르게 베고 돌진이 더 빨리 참', sp: '그림자 분신', how: '8단계 보스를 쓰러뜨리면 열립니다', hp: 88, spd: 6.3, pow: .94, tempo: 1.22, reach: 2.55, h: 2.4, rim: 0xa58cff, gain: 2.3, hand: [-32, -165, 4], back: [55, 260, -90], gun: [110, 400, -60], core: [1.6, .28], col: [0xa86aff, 0x6a2ad8, 0xb88aff], beam: 0xa86aff, dash: .7, villain: true },
+  beast: { name: '붉은 눈 마수', text: '발톱으로 할퀴고, 세 번째 공격이 1.5배 아픔', sp: '야수 난무', how: '9단계 보스를 쓰러뜨리면 열립니다', hp: 110, spd: 5.9, pow: 1, tempo: 1.1, reach: 2.25, h: 2.45, rim: 0xff8a5a, gain: 2.2, hand: [-30, -190, 5], back: [55, 205, -110], gun: [110, 330, -80], core: [1.55, .35], col: [0xff5a2a, 0xc0280a, 0xff6a3a], beam: 0xff4a1a, finish: 1.5, villain: true },
+  storm: { name: '회오리 왕', text: '떠다니며 돌진이 두 배로 빨리 참', sp: '큰 회오리', how: '10단계 보스를 쓰러뜨리면 열립니다', hp: 100, spd: 6, pow: 1, tempo: 1.05, reach: 2.45, h: 2.6, rim: 0xbfe4ff, gain: 1, hand: [-30, -180, 5], back: [55, 130, -110], gun: [110, 220, -60], core: [1.3, .35], col: [0x6ab8ff, 0x3a7ae0, 0x8fd0ff], beam: 0x6ac0ff, dash: .5, villain: true },
+};
+
+// saws, claws and roots take the place of a blade
+function bare(m) { const g = new THREE.Group(), B = new THREE.Group(); if (m) B.add(m); g.add(B); Object.assign(g.userData, { blade: B, core: new THREE.MeshLambertMaterial(), edge: new THREE.MeshBasicMaterial() }); return g; }
+export class Hero {
+  constructor(G, id = 'hero') {
+    this.id = id; const K = this.K = HEROES[id]; this.G = G; const c = this.c = makeChar(id, K.h, K.rim, .5, K.gain), J = this.J = c.J, px = 1 / c.s;
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.reset();
+    const o = this.extra = K.villain ? dress(id, c) : {}, mine = id === 'viking' || id === 'hood'; if (o.w) o.w.removeFromParent(); if (J.legL) { J.thighL = J.legL; J.thighR = J.legR; } if (o.saw) o.saw.removeFromParent(); for (const q of ['R', 'L']) { if (!J['arm' + q]) { J['arm' + q] = new THREE.Group(); J['fore' + q] = new THREE.Group(); J['arm' + q].add(J['fore' + q]); J.torso.add(J['arm' + q]); } if (!J['fore' + q]) { const f = J['fore' + q] = new THREE.Group(); f.position.set(...K.hand); if (q === 'L') f.position.x *= -1; J['arm' + q].add(f); f.userData.hand = true; } J['arm' + q].rotation.order = 'YXZ'; }
+    this.own = !!c.flap && id !== 'tree';
+    const w = this.sword = o.saw ? bare(o.saw) : mine ? bare(o.w) : id === 'beast' || id === 'tree' || id === 'shark' ? bare() : K.gold ? golden() : K.hammer ? hammer() : blade(1.45, K.thin || .2, K.col[0], K.col[2], K.col[1], 0xc79a4a); if (!J.foreR.userData.hand) w.position.set(...K.hand); w.scale.setScalar(K.gold || o.saw || mine ? 1 : px); if (o.saw) o.saw.position.set(0, 0, 0); if (mine) o.w.position.set(0, 0, 0); J.foreR.add(w); if (id === 'silver') wear(id, c);
+    // wings cut from the reference illustration
+    const pg = new THREE.PlaneGeometry(520, 700, 10, 6); { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) - 220; p.setXYZ(i, x, p.getY(i) - 20, -((x / 480) ** 2) * 130); } pg.computeVertexNormals(); }
+    const wm = new THREE.MeshBasicMaterial({ map: G.tex.wing, transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: .04 });
+    this.wings = [1, -1].map(s => { const h = new THREE.Group(), m = new THREE.Mesh(pg, wm); m.scale.x = s; h.add(m); h.position.set(-s * K.back[0], K.back[1], K.back[2]); J.torso.add(h); h.userData.s = s; return h; });
+    const steel = new THREE.MeshLambertMaterial({ color: 0xdfe5ea }), gold = new THREE.MeshLambertMaterial({ color: 0xc79a4a }), dk = new THREE.MeshLambertMaterial({ color: 0x39414c });
+    this.guns = [1, -1].map(s => { const g = new THREE.Group(); g.position.set(s * K.gun[0], K.gun[1], K.gun[2]); const a = (r1, r2, l, m, z) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, 14), m); q.rotation.x = PI / 2; q.position.z = z; q.castShadow = true; g.add(q); }; a(27, 34, 130, steel, -10); a(20, 20, 190, dk, 120); a(27, 27, 42, gold, 212); const t = new THREE.Mesh(new THREE.CircleGeometry(16, 14), new THREE.MeshBasicMaterial({ color: 0x7af0ff })); t.position.z = 234; g.add(t); J.torso.add(g); return g; });
+    const sh = new THREE.Shape(); [[0, .62], [.36, .4], [.36, -.14], [0, -.66], [-.36, -.14], [-.36, .4]].forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); sh.closePath();
+    this.shield = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x4fdcff, transparent: true, opacity: .55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); this.shield.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(sh.getPoints()), new THREE.LineBasicMaterial({ color: 0xe9fdff })));
+    c.root.add(this.shield); this.core = halo(K.col[2], 1.1, .55); this.core.position.set(0, ...K.core); c.root.add(this.core);
+    c.root.add(this.ringM = ring(0x5fdcff, .72)); this.actN = this.act = 0; this.looks();
+  }
+  reset() { const hp = this.K.hp + 8 * this.G.perk('hp'); Object.assign(this, { lvl: {}, boost: 0, cold: 0, downT: 0, hp, maxHp: hp, gauge: 15 * this.G.perk('start'), inv: 0, dashT: 0, dashCd: 0, charges: 1, atk: 0, atkT: 0, atkN: 0, chain: 0, queued: 0, spT: 0, guard: 0, gunT: 1, phase: 0, t: 0, mods: new Set(), dead: false, flash: 0, hitDone: false, wingK: 0 }); }
+  has(m) { return this.mods.has(m); }
+  rank(m) { return this.mods.has(m) ? this.lvl?.[m] || 1 : 0; }
+  step(m, a) { return a[min(this.rank(m), a.length - 1)]; }
+  combo(id) { const c = COMBOS.find(q => q.id === id); return this.has(c.a) && this.has(c.b); }
+  get pieces() { let n = this.boost; for (const m of this.mods) n += this.rank(m); return n; }
+  get reach() { return this.K.reach * this.step('big', [1, 1.35, 1.45, 1.55]); }
+  get power() { return this.K.pow * (1 + .1 * this.boost) * (1 + .04 * this.G.perk('pow')) * this.step('big', [1, 1.25, 1.4, 1.55]); }
+  get tempo() { return this.K.tempo * this.step('quick', [1, 1.2, 1.3, 1.4]); }
+  get speed() { return this.K.spd * (this.cold > 0 ? .6 : 1) * this.step('quick', [1, 1.1, 1.15, 1.2]); }
+  heal(n) { if (!this.dead) this.hp = min(this.maxHp, this.hp + n); }
+  remove() { this.G.scene.remove(this.c.root); this.c.mat.dispose(); }
+  get maxCharges() { return this.step('wings', [1, 2, 3, 3]); }
+  looks() {
+    this.wings.forEach(w => { w.visible = this.has('wings') && !this.own; }); this.guns.forEach(g => { g.visible = this.has('cannon'); });
+    const B = this.sword.userData; B.blade.scale.setScalar(this.step('big', [1, 1.5, 1.62, 1.75])); const [a, b, c] = this.has('bolt') ? [0xe8b93a, 0xd89a12, 0xffcf4a] : this.has('frost') ? [0xcdeeff, 0x6fb6e8, 0xbfeaff] : this.K.col; B.core.color.set(a); B.core.emissive.set(b); B.edge.color.set(c); this.slashC = c;
+  }
+  attack() { if (this.dead || this.spT > 0 || this.dashT > 0) return; if (this.atk) { if (this.atkT > this.atkD * .42) this.queued = 1; return; } this.swing(); }
+  swing() {
+    const G = this.G; this.atkN = this.chain > 0 ? this.atkN % 3 + 1 : 1; this.atk = this.atkN; this.atkD = [0, .34, .32, .5][this.atk] / this.tempo; this.atkT = 0; this.hitDone = false; this.queued = 0; this.act = this.atk; this.actN++;
+    const e = G.nearest(this.pos, 6.5); if (e) { this.yaw = atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z); const d = e.pos.distanceTo(this.pos) - e.rad; this.lunge = clamp(d - .9, 0, 2.1) / (this.atkD * .45); } else { if (G.input.x || G.input.y) this.yaw = atan2(G.input.x, G.input.y); this.lunge = 2; }
+  }
+  dash() {
+    if (this.dead || this.charges < 1 || this.dashT > 0 || this.spT > 0) return; const G = this.G; this.charges--; this.dashT = .22; this.inv = max(this.inv, .34); this.atk = 0; this.chain = 0; this.ghostT = 0; this.dashHit = new Set(); this.act = 4; this.actN++;
+    const i = G.input; if (i.x || i.y) this.yaw = atan2(i.x, i.y); this.dd = new THREE.Vector3(sin(this.yaw), 0, cos(this.yaw)); sfx('dash'); G.buzz('dash'); G.fx.ring(this.pos.x, this.pos.z, 1.5, this.has('wings') ? 0x58ffc0 : this.K.col[2], .3);
+  }
+  special() { if (this.dead || this.gauge < 100 || this.spT > 0) return; this.gauge = 0; this.spT = 1.25; this.spDone = false; this.atk = 0; this.inv = 1.5; this.act = 5; this.actN++; const e = this.G.nearest(this.pos, 16); if (e) this.yaw = atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z); sfx('charge'); this.G.say(this.pos, this.K.sp, '#' + this.K.beam.toString(16).padStart(6, '0'), 1.15); }
+  hurt(d, from) {
+    const G = this.G; if (this.inv > 0 || this.dead || G.state !== 'play') return false;
+    if (this.has('shield') && this.guard <= 0) { this.guard = this.step('shield', [7, 7, 5.5, 4]); this.inv = .6; if (this.combo('spike')) { G.fx.ring(this.pos.x, this.pos.z, 3.4, 0xffd27a, .45, 1); G.fx.burst(this.pos.x, .8, this.pos.z, 24, { c: 0xffd27a, v: 9, up: 2 }); for (const e of [...G.enemies]) if (hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 3.2 + e.rad) G.damage(e, 40 * this.power, this.pos, 8); } G.buzz('block'); sfx('block'); G.fx.ring(this.pos.x, this.pos.z, 2.2, 0x6fe8ff, .4, 1); G.fx.burst(this.pos.x, 1.3, this.pos.z, 14, { c: 0x8ff0ff, v: 5 }); G.say(this.pos, '막음', '#9ff4ff'); return false; }
+    d = Math.round(d * G.lv.dmg * (1 + .6 * G.deep ** .75) * (this.K.tough || 1)); this.took = d; this.hp = max(0, this.hp - d); this.inv = G.coop?.duel ? .5 : .75; this.flash = 1; G.shake(.35); G.stop(.06); G.buzz(this.hp > 0 ? 'hurt' : 'down'); sfx('hurt'); G.say(this.pos, '-' + d, '#ff7a66', 1.15); G.hurtUI(); G.fx.burst(this.pos.x, 1.3, this.pos.z, 12, { c: 0xffb070, v: 5 });
+    if (G.trick?.id === 'frost' && !G.boss && this.hp > 0) { this.cold = 1.1; G.say(this.pos, '얼어붙음', '#9fe8ff', .95); G.fx.burst(this.pos.x, 1, this.pos.z, 14, { c: 0xbfeeff, v: 3, up: 2, s: .3 }); }
+    if (from) { const a = atan2(this.pos.x - from.x, this.pos.z - from.z); this.vel.x += sin(a) * 6; this.vel.z += cos(a) * 6; }
+    if (this.hp <= 0) { this.dead = true; this.deadT = 0; this.atk = this.spT = this.dashT = 0; if (G.coop) G.coop.down(); else G.lose(); } return true;
+  }
+  revive() { this.dead = false; this.hp = Math.round(this.maxHp * .4); this.inv = 2; this.downT = 0; this.G.fx.ring(this.pos.x, this.pos.z, 3, 0x6affc8, .6); this.G.say(this.pos, '다시 일어남', '#8dffb0', 1.1); sfx('pick'); }
+  strike() {
+    const G = this.G, n = this.atk, big = n === 3, R = this.reach + (big ? .35 : 0), x = this.pos.x, z = this.pos.z; let hit = 0;
+    G.fx.slash(x, 1.15, z, this.yaw, R * 1.05, n === 2 ? -1 : 1, big ? .0 : n === 2 ? -.22 : .22, this.slashC, big ? .3 : .22); sfx('swing');
+    for (const e of [...G.enemies]) { const dx = e.pos.x - x, dz = e.pos.z - z, d = hypot(dx, dz) - e.rad, a = abs(atan2(sin(atan2(dx, dz) - this.yaw), cos(atan2(dx, dz) - this.yaw))); if (d < R && (a < 1.35 || d < .5)) { hit++; G.damage(e, (big ? 22 * (this.K.finish || 1) : 13) * this.power, this.pos, big ? 9 : 4, big); if (this.K.burn && !e.foe) e.fire = 2.6; if (this.has('bolt')) G.chain(e, this.step('bolt', [0, 7, 10, 14]) * this.power); } }
+    for (const s of G.shots) if (!s.own && hypot(s.m.position.x - x, s.m.position.z - z) < R && s.soft) s.dead = true;
+    if (hit && this.K.drain) this.heal(this.K.drain * min(3, hit) * (big ? 2 : 1));
+    if (hit && big && this.combo('drain')) { const n = 3 * min(4, hit); this.heal(n); G.say(this.pos, '+' + n, '#8dffb0', .9); }
+    if (hit) { this.gauge = min(100, this.gauge + (big ? 9 : 5.5) * min(2, hit) * (this.K.charge || 1) * this.step('core', [1, 1.6, 1.9, 2.2])); G.stop(big ? .1 : .05); G.shake(big ? .34 : .13); G.kick(big ? .05 : .016); if (big) G.glare(.1); sfx(big ? 'heavy' : 'hit'); }
+    if (big) { G.fx.slash(x, 1.3, z, this.yaw, R * 1.12, -1, .75, this.slashC, .32); G.fx.ring(x + sin(this.yaw) * 1.4, z + cos(this.yaw) * 1.4, 2.4, this.slashC, .35); if (this.has('wave')) G.shoot({ own: true, x, y: 1, z, yaw: this.yaw, v: 13, r: this.step('wave', [1, 1.05, 1.3, 1.6]), dmg: this.step('wave', [0, 16, 24, 32]) * this.power, T: .85, pierce: true, kind: 'wave', big: this.step('wave', [1, 1, 1.25, 1.5]), c: this.slashC }); }
+  }
+  update(dt) {
+    const G = this.G, i = G.input, J = this.J; this.t += dt; this.inv -= dt; this.chain -= dt; this.guard -= dt; this.cold -= dt; this.flash = max(0, this.flash - dt * 6); const act = G.state === 'play' && !G.cut;
+    if (this.charges < this.maxCharges) { this.dashCd += dt; if (this.dashCd > this.step('wings', [1, .85, .8, .5]) * (this.K.dash || 1)) { this.charges++; this.dashCd = 0; } }
+    if (this.K.regen && act) this.heal(this.K.regen * dt);
+    let mx = act && !this.dead ? i.x : 0, mz = act && !this.dead ? i.y : 0; const sp = hypot(mx, mz);
+    if (this.dashT > 0) {
+      this.dashT -= dt; this.vel.set(this.dd.x * 19, 0, this.dd.z * 19); this.ghostT -= dt; if (this.ghostT <= 0) { this.ghostT = .045; G.fx.ghost(this.c, this.has('wings') ? 0x40e0a0 : this.K.col[1]); }
+      if (this.has('wings')) { for (let k = 0; k < 2; k++) G.fx.spark(this.pos.x, .8 + random(), this.pos.z, { c: 0x6affc8, v: 2, g: 1, s: .3, t: .7 }); for (const e of [...G.enemies]) if (!this.dashHit.has(e) && e.pos.distanceTo(this.pos) < 1.5 + e.rad) { this.dashHit.add(e); G.damage(e, this.step('wings', [0, 18, 28, 40]), this.pos, 5); } }
+      if (this.dashT <= 0) { this.vel.multiplyScalar(.25); if (this.combo('gale')) { const { x, z } = this.pos; G.fx.ring(x, z, 3, 0x9fffe0, .4, .5); G.fx.slash(x, .9, z, this.yaw, 2.9, 1, 0, 0x9fffe0, .28); G.fx.slash(x, .9, z, this.yaw + PI, 2.9, 1, 0, 0x9fffe0, .28); G.fx.burst(x, .6, z, 18, { c: 0xbfffee, v: 8, up: 1 }); for (const e of [...G.enemies]) if (hypot(e.pos.x - x, e.pos.z - z) < 2.7 + e.rad) G.damage(e, 24 * this.power, this.pos, 6); } }
+    } else {
+      const v = this.spT > 0 ? 0 : this.atk ? .8 : this.speed, k = min(1, dt * 13); this.vel.x += (mx * v - this.vel.x) * k; this.vel.z += (mz * v - this.vel.z) * k;
+      if (sp > .15 && !this.atk && this.spT <= 0) this.yaw = turn(this.yaw, atan2(mx, mz), min(1, dt * 14));
+    }
+    if (this.atk) {
+      this.atkT += dt; const k = this.atkT / this.atkD; if (k < .45 && this.lunge) { this.pos.x += sin(this.yaw) * this.lunge * dt; this.pos.z += cos(this.yaw) * this.lunge * dt; }
+      if (!this.hitDone && k > (this.atk === 3 ? .46 : .36)) { this.hitDone = true; this.strike(); }
+      if (k >= 1) { this.atk = 0; this.chain = .5; if (this.queued || i.hold) this.swing(); }
+    } else if (act && i.hold && this.spT <= 0 && this.dashT <= 0) this.attack();
+    if (this.spT > 0) {
+      this.spT -= dt; const u = 1.25 - this.spT; if (u < .5) { const a = random() * 6.28; G.fx.spark(this.pos.x + cos(a) * 1.6, .4 + random() * 2, this.pos.z + sin(a) * 1.6, { c: this.K.beam, v: 0, dx: -cos(a) * 4, dz: -sin(a) * 4, g: 0, t: .35, s: .3 }); }
+      if (u > .5 && !this.spDone) { this.spDone = true; G.buzz('special'); G.special(this); }
+    }
+    if (this.has('cannon') && act && !this.dead) { this.gunT -= dt; if (this.gunT <= 0) { const e = G.nearest(this.pos, 12); if (e) { this.gunT = this.step('cannon', [1, 1.35, 1.1, .85]); const ov = this.combo('over'); for (const s of [1, -1]) { const x = this.pos.x + cos(this.yaw) * .32 * s, z = this.pos.z - sin(this.yaw) * .32 * s; G.shoot({ own: true, x, y: 1.9, z, yaw: atan2(e.pos.x - x, e.pos.z - z), v: 15, r: .4, dmg: this.step('cannon', [0, 8, 13, 18]), T: 1.1, kind: 'bolt', pierce: ov, over: ov, c: ov ? 0xffd27a : 0x7af0ff }); } this.recoil = 1; sfx('shot'); } else this.gunT = .2; } }
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; G.bound(this.pos, .55, true);
+    for (const e of G.enemies) { const dx = this.pos.x - e.pos.x, dz = this.pos.z - e.pos.z, d = hypot(dx, dz) || 1, m = e.rad + .42; if (d < m && this.dashT <= 0) { this.pos.x += dx / d * (m - d); this.pos.z += dz / d * (m - d); } }
+    this.pose(dt, sp); this.c.root.position.copy(this.pos); this.c.root.rotation.y = this.yaw; this.c.u.uFlash.value = this.flash * .7 + (this.inv > 0 && this.inv < .7 && !this.dashT && sin(this.t * 40) > 0 ? .25 : 0); this.core.material.opacity = .4 + .15 * sin(this.t * 4) + (this.gauge >= 100 ? .4 : 0);
+  }
+  pose(dt, sp) {
+    const J = this.J, t = this.t, k = min(1, dt * 16), b = J.body, w = this.sword; const px = 1 / this.c.s;
+    const run = clamp(hypot(this.vel.x, this.vel.z) / 5.7, 0, 1.2); this.phase += dt * (3 + 9 * run); const s = sin(this.phase), c = cos(this.phase);
+    let y = 0, lean = run * .2, sw = -1.05;
+    if (this.G.state === 'title') { rot(J.thighL, -.08, 0, .07, k); rot(J.thighR, .1, 0, -.07, k); rot(J.shinL, .1, 0, 0, k); rot(J.shinR, .1, 0, 0, k); rot(J.torso, sin(t * 2) * .015, -.1, 0, k); rot(J.head, 0, .1, 0, k); rot(J.armR, -.55, 0, -.42, k); rot(J.foreR, -1.35, 0, 0, k); rot(J.armL, -.1, 0, .2, k); rot(J.foreL, -.45, 0, 0, k); sw = -1.25; }
+    else if (this.dead) { this.deadT += dt; const d = min(1, this.deadT * 1.6); rot(J.thighL, -1.5, 0, 0, k); rot(J.thighR, -.1, 0, 0, k); rot(J.shinL, 1.5, 0, 0, k); rot(J.shinR, 1.7, 0, 0, k); rot(J.torso, .55, 0, .1, k); rot(J.head, .5, 0, 0, k); rot(J.armR, -.5, 0, -.1, k); rot(J.armL, -.2, 0, .1, k); b.position.y = -.5 * ease(d); return; }
+    if (this.dashT > 0) { rot(J.torso, .62, 0, 0, .5); rot(J.head, -.45, 0, 0, .5); rot(J.thighL, .75, 0, 0, .5); rot(J.thighR, .35, 0, 0, .5); rot(J.shinL, .5, 0, 0, .5); rot(J.shinR, .9, 0, 0, .5); rot(J.armL, .9, 0, .35, .5); rot(J.armR, .7, 0, -.35, .5); rot(J.foreL, -.2, 0, 0, .5); rot(J.foreR, -.2, 0, 0, .5); y = .22; sw = -.6; }
+    else if (this.spT > 0) { const u = 1.25 - this.spT, r = u < .5; rot(J.thighL, -.45, 0, .06, k); rot(J.thighR, .4, 0, -.06, k); rot(J.shinL, .5, 0, 0, k); rot(J.shinR, .25, 0, 0, k); rot(J.torso, r ? -.12 : .28, r ? -.5 : .25, 0, r ? k : .5); rot(J.armR, r ? -3 : -1.45, r ? -.1 : .15, 0, r ? k : .55); rot(J.armL, r ? -2.7 : -1.3, r ? .3 : -.3, 0, r ? k : .55); rot(J.foreR, r ? -.5 : -.05, 0, 0, k); rot(J.foreL, r ? -.5 : -.2, 0, 0, k); rot(J.head, 0, r ? .3 : -.2, 0, k); sw = -.1; y = -.08; }
+    else if (this.atk) {
+      const q = clamp(this.atkT / this.atkD, 0, 1), n = this.atk; const a = q < .28 ? -ease(q / .28) : lerp(-1, 1, ease(clamp((q - .28) / .3, 0, 1))); const K = .55;
+      rot(J.thighL, -.5, 0, .05, k); rot(J.thighR, .42, 0, -.05, k); rot(J.shinL, .55, 0, 0, k); rot(J.shinR, .3, 0, 0, k);
+      if (n === 3) { rot(J.torso, a * .42, 0, 0, K); rot(J.armR, lerp(-3, -.75, (a + 1) / 2), .12, 0, K); rot(J.armL, lerp(-2.7, -.6, (a + 1) / 2), -.25, 0, K); y = q < .4 ? sin(q / .4 * PI) * .42 : 0; }
+      else { const d = n === 1 ? a : -a; rot(J.torso, .16, d * .75, 0, K); rot(J.armR, -1.45, d * 1.05, 0, K); rot(J.armL, -.35, 0, .5 - d * .25, k); rot(J.head, 0, -d * .5, 0, K); }
+      rot(J.foreR, -.12, 0, 0, K); rot(J.foreL, -.8, 0, 0, k); sw = -.1;
+    } else {
+      const h = .74 * run; rot(J.thighL, -s * h - .04, 0, .03, k); rot(J.thighR, s * h + .06, 0, -.03, k); rot(J.shinL, max(0, c) * 1.15 * run + .07, 0, 0, k); rot(J.shinR, max(0, -c) * 1.15 * run + .05, 0, 0, k);
+      rot(J.torso, lean + sin(t * 2) * .012, s * .1 * run, 0, k); rot(J.head, -lean * .7, -s * .08 * run, 0, k); rot(J.armL, s * .6 * run - .05, 0, .1 + .02 * sin(t * 2), k); rot(J.armR, -s * .25 * run - .22, 0, -.14, k); rot(J.foreL, -.3 - .7 * run, 0, 0, k); rot(J.foreR, -.4, 0, 0, k); y = abs(c) * .07 * run + sin(t * 2) * .008;
+    }
+    if (this.c.flap) { // its own wings and feelers: they beat harder in a dash and lash out with a blow
+      const q = this.atk ? sin(clamp(this.atkT / this.atkD, 0, 1) * PI) : 0, z = this.own && this.has('wings') ? 1.3 : 1; flap(this.c, t, 1 + this.wingK * 1.6); for (const f of this.c.flap) { f.g.scale.setScalar(z * (this.id === 'tree' ? 1 + q * .5 : 1)); f.g.rotation.y += f.s * (this.wingK * .6 - (this.id === 'tree' ? q * 2 : 0)); }
+    }
+    else flap(this.c, t);
+    if (this.extra.tail) { this.extra.tail.rotation.y = sin(t * 2.6) * .25; this.extra.tail.rotation.x = -run * .35; } if (this.extra.saw) this.extra.saw.rotation.z -= dt * (this.atk ? 40 : 7); if (J.swirl) J.swirl.rotation.y -= dt * (6 + run * 6 + (this.atk ? 10 : 0)); if (!J.thighL) y += J.swirl || this.id === 'mage' ? .2 + sin(t * 2.4) * .08 : abs(sin(this.phase * .8)) * .16 * run;
+    b.position.y += (y - b.position.y) * min(1, dt * 22); w.rotation.x += (sw - w.rotation.x) * .4;
+    this.wingK += ((this.dashT > 0 ? 1 : 0) - this.wingK) * min(1, dt * 10); this.wings.forEach(g => { const q = g.userData.s; g.rotation.set(0, q * (.5 + sin(t * 2.4) * .1 + this.wingK * .75 + this.c.dr.a * .3) - this.c.dr.b * .2, q * (-.08 + sin(t * 2.4) * .05 + this.wingK * .2)); });
+    this.recoil = (this.recoil || 0) * .86; this.guns.forEach(g => { g.position.z = this.K.gun[2] - this.recoil * 55; });
+    const on = this.has('shield'), rd = this.guard <= 0; this.shield.visible = on; if (on) { const a = t * 1.7; this.shield.position.set(sin(a) * 1.05, 1.25, cos(a) * 1.05); this.shield.rotation.y = a; this.shield.material.opacity = rd ? .55 : .08; }
+  }
+}
+
+// ---------------------------------------------------------------- boss
+export function dressTree({ J }) { // the spikes on the back of the head only exist in the side view
+    const sp = new THREE.ConeGeometry(17, 130, 7), m = new THREE.MeshLambertMaterial({ color: 0x7c2420 }); sp.translate(0, 60, 0); sp.rotateX(-PI / 2);
+    for (const [a, b, s] of [[0, .1, 1.1], [.55, .35, 1], [-.55, .35, 1], [.9, -.15, .9], [-.9, -.15, .9], [.3, -.45, .9], [-.3, -.45, .9], [0, .7, 1], [.45, .85, .8], [-.45, .85, .8]]) { const q = new THREE.Mesh(sp, m), dy = sin(b), dr = cos(b); q.position.set(sin(a) * dr * 138, 165 + dy * 138, 38 - cos(a) * dr * 138); q.lookAt(q.position.x * 2, 165 + (q.position.y - 165) * 2, 38 + (q.position.z - 38) * 2); q.rotateY(PI); q.scale.setScalar(s); q.castShadow = true; J.head.add(q); }
+}
+export function limbGeo(H, R, bend, seed) {
+  const pts = []; for (let i = 0; i <= 8; i++) { const k = i / 8; pts.push(new THREE.Vector3(sin(k * 3 + seed) * bend * k, k * H, cos(k * 2.4 + seed) * bend * k)); } const cv = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(cv, 22, R, 9), p = g.attributes.position, u = g.attributes.uv, c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { const k = u.getX(i); cv.getPointAt(k, c); const s = (1 - k) ** .62 * (1 + .1 * sin(k * 40)) + .03; p.setXYZ(i, c.x + (p.getX(i) - c.x) * s, c.y + (p.getY(i) - c.y) * s, c.z + (p.getZ(i) - c.z) * s); const v = u.getY(i); u.setXY(i, v, k * H / 3.2); } g.computeVertexNormals(); return g;
+}
+export class Boss {
+  constructor(G, x, z) {
+    Object.assign(this, { G, pos: new THREE.Vector3(x, 0, z), rad: 1.75, maxHp: 2150, hp: 2150, kits: 3, t: 0, st: 'sleep', stT: 9, n: 0, yaw: 0, flash: 0, rage: false, name: '눈알 나무 괴물', boss: true, final: true, kind: 'tree', soft: 0, limbs: [], h: 8.6 });
+    const c = this.c = makeChar('tree', 8.6, 0xff9a80, .35, 1.25), J = this.J = c.J; G.scene.add(c.root);
+    dressTree(c); wear('tree', c);
+    this.bark = new THREE.MeshLambertMaterial({ map: G.tex.bark, emissiveMap: G.tex.bark, emissive: 0xff3a20, emissiveIntensity: .1, side: THREE.DoubleSide });
+    this.idle = [0, 1, 2, 3, 4, 5].map(i => { const l = new THREE.Mesh(limbGeo(4.2 + i % 3, .42, 1.3, i * 1.7), this.bark), a = i / 6 * 6.28 + .5; l.position.set(cos(a) * 2, -.2, sin(a) * 1.7); l.userData.a = a; l.castShadow = true; c.root.add(l); return l; });
+    this.spike = limbGeo(4.6, .55, .7, 2); this.eye = halo(0xff3020, 2.6, .8); J.head.add(this.eye); this.eye.scale.setScalar(2.4 / c.s); this.eye.position.set(54, 172, 188); this.mouth = halo(0x3fd0ff, 1, .35); J.head.add(this.mouth); this.mouth.scale.setScalar(2.6 / c.s); this.mouth.position.set(0, 60, 175); c.u.uFlashC.value.set(1, .85, .75);
+  }
+  remove() { this.G.scene.remove(this.c.root); this.limbs.forEach(l => this.G.scene.remove(l.m)); this.limbs = []; }
+  wake() { this.st = 'rest'; this.stT = 1; }
+  hit() { this.flash = 1; }
+  eyePos(v) { return this.eye.getWorldPosition(v || new THREE.Vector3()); }
+  stab(x, z, T = .85, r = 1.45) {
+    const G = this.G; G.wx.warnCircle(x, z, r, T, 0xff3a22, () => { if (!G.live || this.st === 'die') return; this.limb(x, z); G.coop?.cast('limb', x, z); G.area(x, z, r + .25, 13); });
+  }
+  limb(x, z) { const G = this.G, m = new THREE.Mesh(this.spike, this.bark); m.castShadow = true; m.rotation.y = random() * 6.28; m.position.set(x, -4.8, z); G.scene.add(m); this.limbs.push({ m, t: 0 }); sfx('rumble'); G.shake(.22); G.fx.burst(x, .2, z, 16, { c: 0xff6a3a, v: 5, up: 4 }); }
+  aimBeam(x, z) { // the red spot on the floor and the ray that follows it
+    const G = this.G, L0 = this; this.lx = x; this.lz = z; sfx('charge'); const m = G.fx.decal('circle', 0xff2a1a); m.scale.set(1, 1, 1); G.fx.add(m, 4.0, (q, _, o) => { o.position.set(L0.lx, .05, L0.lz); o.material.uniforms.k.value = min(1, q * 4.4); o.material.uniforms.o.value = L0.st === 'laser' ? 1 : 0; });
+    this.beam = new THREE.Group(); [[.3, 0xff2a1a, .55], [.13, 0xffd0b0, 1]].forEach(([w, c, o]) => { const q = new THREE.Mesh(G.fx.geo.cyl, G.fx.glowMat(c, o)); q.userData.w = w; this.beam.add(q); }); this.beam.visible = false; G.fx.add(this.beam, 4.0, () => { if (L0.st !== 'laser') L0.beam.visible = false; });
+  }
+  drawBeam(live, dt) {
+    if (!this.beam) return; const G = this.G, h = G.hero; this.beam.visible = live; if (!live) return;
+    const v = this.eyePos(); this.beam.position.copy(v); this.beam.lookAt(this.lx, 0, this.lz); const len = v.distanceTo(new THREE.Vector3(this.lx, 0, this.lz)); this.beam.children.forEach(m => { const w = m.userData.w * (1 + .25 * sin(this.t * 50)); m.scale.set(w, w, len); }); for (let i = 0; i < 2; i++) G.fx.spark(this.lx, .1, this.lz, { c: 0xff7a3a, v: 5, up: 3, s: .32 });
+    if ((this.hum = (this.hum || 0) - dt) < 0) { this.hum = 1.45; sfx('laser'); } if ((this.bt = (this.bt || 0) - dt) < 0) { this.bt = .16; G.burn(this.lx, this.lz); } if (hypot(h.pos.x - this.lx, h.pos.z - this.lz) < 1.05) h.hurt(10, { x: this.lx, z: this.lz });
+  }
+  pack() { return [this.hp, this.maxHp, this.stT * 100 | 0, (this.T || 0) * 100 | 0, (this.rage ? 1 : 0) | (this.tired ? 2 : 0), this.yaw * 100 | 0, (this.lx || 0) * 100 | 0, (this.lz || 0) * 100 | 0]; }
+  sync(st, [hp, mh, a, T, f, y, lx, lz]) { this.hp = hp; this.maxHp = mh; this.nyaw = y / 100; this.nlx = lx / 100; this.nlz = lz / 100; this.tired = f & 2 ? 1 : 0; this.soft = this.tired; if (st !== this.st) { this.st = st; this.did = 0; this.stT = a / 100; } this.T = T / 100; if (abs(this.stT - a / 100) > .35) this.stT = a / 100; if (f & 1 && !this.rage) { this.rage = true; this.c.u.uGlow.value = 2; this.G.room.rage = 1; } }
+  next() {
+    const G = this.G, h = G.aim(this), d = hypot(h.pos.x - this.pos.x, h.pos.z - this.pos.z), R = this.rage; this.n++;
+    if (d < 4.2 && this.last !== 'stomp') return this.go('stomp', 1.25);
+    const seq = R ? ['stabs', 'rain', 'laser', 'call', 'stabs', 'rain'] : ['stabs', 'rain', 'laser']; let a = seq[this.i = ((this.i ?? -1) + 1) % seq.length]; if (a === 'call' && G.enemies.length > 2) a = 'stabs';
+    this.go(a, { stabs: R ? 3.1 : 2.9, rain: R ? 2.7 : 2.4, laser: 4.1, call: 1.2 }[a]);
+  }
+  go(s, T) { this.st = this.last = s; this.stT = T; this.T = T; this.q = 0; this.did = 0; if (s === 'stomp') this.G.wx.warnCircle(this.pos.x, this.pos.z, 5.2, .95, 0xff3a22); if (s === 'call') this.G.cry('roar'); }
+  update(dt) {
+    const G = this.G, h = G.aim(this), J = this.J, p = this.pos; this.t += dt; this.flash = max(0, this.flash - dt * 7); const u = this.c.u; u.uFlash.value = this.flash * .13; const t = this.t, on = G.state === 'play' && !G.cut; flap(this.c, t, this.rage ? 1.6 : 1);
+    this.limbs = this.limbs.filter(l => { l.t += dt; l.m.position.y = l.t < .12 ? -4.8 + l.t / .12 * 4.7 : l.t < .6 ? -.1 : -.1 - ((l.t - .6) / .45) ** 2 * 5; l.m.rotation.y += dt * (l.t < .2 ? 9 : .6); if (l.t > 1.05) { G.scene.remove(l.m); return false; } return true; });
+    const k = min(1, dt * 5); let yaw = this.net ? this.nyaw : atan2(h.pos.x - p.x, h.pos.z - p.z);
+    if (this.st === 'die') { this.stT -= dt; const q = clamp(1 - this.stT / 2.6, 0, 1); u.uDis.value = max(0, q * 1.3 - .3); this.c.body.rotation.z = q * .25; this.c.body.position.y = -q * 2.2; this.idle.forEach(l => { l.scale.y = max(.01, 1 - q * 1.4); }); this.eye.material.opacity = this.mouth.material.opacity = 1 - q; if (random() < .8) { const a = random() * 6.28; G.fx.burst(p.x + cos(a) * 1.6, random() * 7, p.z + sin(a) * 1.6, 3, { c: random() > .5 ? 0xff5a2a : 0x4fd0ff, v: 5, s: .5, t: .9 }); } if (this.stT <= 0) { this.gone = true; this.remove(); } return; }
+    if (this.net) { this.stT -= dt; if (this.st === 'laser') { if (!this.did) { this.did = 1; this.aimBeam(this.nlx, this.nlz); } const q = min(1, dt * 14); this.lx += (this.nlx - this.lx) * q; this.lz += (this.nlz - this.lz) * q; this.drawBeam(this.T - this.stT > .9 && this.stT > .15 && on, dt); } }
+    else if (on && this.st !== 'sleep' && !h.dead) {
+      this.stT -= dt; const e = this.T - this.stT; this.q -= dt;
+      if (this.st === 'rest') { this.soft = this.tired ? 1 : 0; if (this.stT <= 0) { this.soft = this.tired = 0; this.next(); } }
+      else {
+        if (this.st === 'stabs') { if (this.q <= 0 && this.stT > .9) { this.q = this.rage ? .36 : .52; const l = .32; this.stab(h.pos.x + h.vel.x * l, h.pos.z + h.vel.z * l, this.rage ? .72 : .85); if (this.rage && this.did++ % 2) this.stab(h.pos.x + (random() - .5) * 6, h.pos.z + (random() - .5) * 6, .9); } }
+        if (this.st === 'rain') { if (this.q <= 0 && e > .5 && this.stT > .3) { this.q = this.rage ? .44 : .58; const n = this.rage ? 18 : 14, o = (this.did++ % 2) * PI / n; for (let i = 0; i < n; i++) { const a = o + i / n * PI * 2; if (cos(a) < -.35) continue; G.shoot({ x: p.x + sin(a) * 2, y: .95, z: p.z + cos(a) * 2, yaw: a, v: this.rage ? 5.4 : 4.6, r: .34, dmg: 9, T: 5, kind: 'eye', c: 0xff4a3a, soft: true }); } G.cry('shot'); } }
+        if (this.st === 'laser') {
+          if (!this.did) { this.did = 1; this.aimBeam(p.x + sin(yaw) * 4, p.z + cos(yaw) * 4); }
+          const live = e > .9 && this.stT > .15, sp = (live ? (this.rage ? 4.1 : 3.4) : 1.5) * dt, ax = h.pos.x - this.lx, az = h.pos.z - this.lz, q = hypot(ax, az) || 1; this.lx += ax / q * min(sp, q); this.lz += az / q * min(sp, q); yaw = atan2(this.lx - p.x, this.lz - p.z); this.drawBeam(live, dt);
+        }
+        if (this.st === 'stomp') { if (!this.did && e > .95) { this.did = 1; G.wx.ring(p.x, p.z, 6, 0xff6a3a, .6); G.wx.burst(p.x, .3, p.z, 40, { c: 0xff7a4a, v: 11, up: 3 }); G.quake(.6); G.cry('rumble'); G.area(p.x, p.z, 5.3, 15, p, true); } }
+        if (this.st === 'call') { if (!this.did && e > .6) { this.did = 1; const [k, q] = G.stage.cast; G.spawn(k, -6, 1); G.spawn(k, 6, 1); G.spawn(q, 0, 9); } }
+        if (this.stT <= 0) { const was = this.st; this.st = 'rest'; this.tired = was === 'laser' || was === 'rain' ? 1 : 0; this.stT = this.tired ? (this.rage ? 2 : 2.5) : .7; }
+      }
+      if (this.hp < this.maxHp * this.kits * .25) { this.kits--; G.drop((random() > .5 ? 1 : -1) * (1.5 + random() * 2.3), -3.5 + random() * 4); G.tell('수리 상자', '초록 상자를 주우면 체력이 30 찹니다', 1800); }
+      if (!this.rage && this.hp < this.maxHp * .5) { this.rage = true; this.st = 'rest'; this.stT = 2.2; this.tired = 0; this.i = 2; u.uGlow.value = 2; G.room.rage = 1; G.hush(); G.cry('roar'); G.quake(.9); G.wx.ring(p.x, p.z, 11, 0xff3a22, .9); this.rageAt = G.runT; G.tell('괴물이 분노했습니다', '공격이 빨라지고 졸개를 부릅니다'); }
+    }
+    const S = this.st, e = this.T - this.stT, nod = S === 'rest' ? this.tired ? .42 : .05 : 0, open = S === 'rain' || S === 'call' ? 1 : 0, lean = S === 'stabs' ? .06 : S === 'stomp' ? e < .9 ? -.1 : .16 : 0;
+    this.yaw = turn(this.yaw, clamp(yaw, -1.2, 1.2), min(1, dt * 2)); this.c.root.position.copy(p); this.c.root.rotation.y = this.yaw * .6; const sh = this.rage ? 1.5 : 1; rot(J.head, nod + sin(t * 1.4) * .05 * sh - open * .18, this.yaw * .4, sin(t * 1.1) * .07 * sh, k); this.c.body.rotation.x += (lean + sin(t * .9) * .015 - this.c.body.rotation.x) * k; this.c.body.rotation.z = sin(t * .7) * .025 * sh;
+    this.idle.forEach((l, i) => { l.rotation.set(sin(t * 1.3 * sh + i * 2) * .2 + sin(l.userData.a) * .35, sin(t * .5 + i) * .4, cos(t * 1.1 * sh + i) * .2 - cos(l.userData.a) * .35); }); this.eye.material.opacity = this.tired ? .15 : .6 + .3 * sin(t * 5); this.mouth.material.opacity = .25 + open * .6 + .08 * sin(t * 7); this.bark.emissiveIntensity = this.rage ? .3 : .1;
+  }
+}

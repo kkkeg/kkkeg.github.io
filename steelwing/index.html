@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>강철 날개</title>
+<meta property="og:title" content="강철 날개">
+<meta property="og:description" content="링크를 열면 친구와 바로 같이 싸웁니다. 로그인과 설치가 필요 없습니다.">
+<meta property="og:image" content="https://kkkeg.github.io/steelwing/cover.jpg">
+<meta property="og:type" content="website">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="pad"></div>
+<div id="nums"></div>
+<div id="edge" aria-hidden="true"></div>
+<div id="tags" aria-hidden="true"></div>
+<div id="hurt"></div>
+<div id="flash" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div id="life"><div id="hp" class="barbox"><i></i><span id="hpN">100</span></div><div id="mods"></div></div>
+  <div id="top">
+    <button id="bSound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h5l7-6v20l-7-6H2z"/><path class="on" d="M17 6c4 3 4 9 0 12l-1-2c2-2 2-6 0-8z"/></svg><span>소리 끄기</span></button>
+    <button id="bPause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h6v20H4zM14 2h6v20h-6z"/></svg><span>일시정지</span></button>
+  </div>
+  <div id="boss" hidden><strong>눈알 나무 괴물</strong><em></em><div class="barbox"><i></i></div></div>
+  <div id="down" hidden><strong>쓰러졌습니다</strong><span>친구가 옆에 서 있으면 다시 일어납니다</span><div class="barbox"><i></i></div></div>
+  <div id="combo" aria-hidden="true" hidden><b>0</b><span>연타</span></div>
+  <div id="arrow" hidden><svg viewBox="0 0 48 48"><path d="M24 4 44 26H32v18H16V26H4z"/></svg></div>
+  <div id="stick"><i></i></div>
+  <div id="acts">
+    <div id="pips"></div>
+    <button id="bSp" aria-label="필살기"><svg viewBox="0 0 48 48"><path d="M24 2l5 15 17 7-17 7-5 15-5-15-17-7 17-7z"/></svg><small>필살</small></button>
+    <button id="bDash" aria-label="돌진"><svg viewBox="0 0 48 48"><path d="M4 8l18 16L4 40zM24 8l20 16-20 16z"/></svg><small>돌진</small></button>
+    <button id="bAtk" aria-label="공격"><svg viewBox="0 0 48 48"><path d="M43 4 19 24l6 6L45 6zM16 24l9 9-3 3-4-3-9 10-4-4 10-9-2-3z"/></svg><small>공격</small></button>
+  </div>
+</div>
+<div id="doors"></div>
+<div id="toast" role="status"></div>
+<div id="tut" hidden role="status"><small></small><strong></strong><p></p><div><i></i></div><button id="bSkip">건너뛰기</button></div>
+<div id="card"><strong>눈알 나무 괴물</strong><span>둥지의 주인</span></div>
+
+<section id="title" class="screen" hidden>
+  <div class="top"><h1>강철 날개</h1><p id="record"></p></div>
+  <div class="chooser"><button id="bPrev" aria-label="이전 기체"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2v20L4 12z"/></svg></button><div><strong id="heroName"></strong><span id="heroText"></span></div><button id="bNext" aria-label="다음 기체"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v20l13-10z"/></svg></button></div>
+  <div class="seg" data-k="level" role="group" aria-label="난이도"></div>
+  <div class="row2"><button id="bStart" class="main" data-first>출격</button><button id="bFriends" class="sub">친구와</button><button id="bShop" class="sub">정비소</button><button id="bBook" class="sub">도감</button><button id="bSet" class="sub">설정</button></div>
+  <p class="keys" id="how" role="status"></p>
+</section>
+<section id="slot" class="screen" hidden>
+  <div class="panel"><h2 id="slotHead"></h2><button id="bCont" class="main" data-first><b>이어하기</b><small></small></button><button id="bFresh" class="sub"><b>처음부터</b><small></small></button><p id="slotNote"></p><button id="bSlotBack" class="sub">돌아가기</button></div>
+</section>
+<section id="shop" class="screen" hidden>
+  <div class="panel"><h2>정비소</h2><p>싸워서 모은 부품으로 모든 기체를 강화합니다. 져도 그대로 남습니다.</p><p class="purse">가진 부품 <b id="shopN">0</b></p><div id="shopList"></div><button id="bShopBack" class="main" data-first>완료</button></div>
+</section>
+<section id="book" class="screen" hidden>
+  <div class="panel"><h2 id="bookName"></h2><p id="bookText"></p><p id="bookN"></p><div id="bookList"></div><button id="bBack" class="sub">처음으로</button></div>
+</section>
+<section id="party" class="screen" hidden>
+  <div class="panel"><h2 id="partyHead">친구와 하기</h2><p id="partyMsg" role="status"></p>
+    <label id="nickRow">내 이름 <input id="nick" maxlength="10" autocomplete="off" placeholder="파일럿"></label>
+    <div id="partyList"></div>
+    <div id="lvParty" class="opt" hidden><div class="seg" data-k="level" role="group" aria-label="난이도"></div><p></p></div>
+    <button id="bLink" class="main" hidden>친구에게 링크 보내기</button>
+    <button id="bGo" class="main" hidden>시작</button>
+    <div id="makeRow" class="two"><button id="bParty" class="main">파티 만들기</button><button id="bDuel" class="main">대결 만들기</button></div>
+    <form id="codeRow" hidden><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="방 코드" aria-label="방 코드"><button id="bCode" class="sub">들어가기</button></form>
+    <div class="two"><div id="invite" hidden></div><button id="bLeave" class="sub">처음으로</button></div>
+  </div>
+</section>
+<section id="pick" class="screen" hidden><h2 id="pickHead"></h2><div id="cards"></div><button id="bRoll" class="sub" hidden></button></section>
+<section id="pause" class="screen" hidden><div class="panel"><h2>일시정지</h2><button id="bResume" class="main" data-first>계속하기</button>
+  <div class="opt" id="lvRow"><strong>난이도</strong><div class="seg" data-k="level" role="group" aria-label="난이도"></div><p id="lvText"></p></div>
+  <div class="opt"><strong>진동</strong><div class="seg" data-k="buzz" role="group" aria-label="진동"></div><p id="bzText"></p></div>
+  <div class="row"><button id="bTut" class="sub" hidden>조작 연습</button> <button id="bSound2" class="sub"><span>소리 끄기</span></button> <button id="bQuit" class="sub">처음으로</button></div></div></section>
+<section id="end" class="screen" hidden><div class="panel"><h2 id="endHead"></h2><p id="endText"></p><dl id="endStats"></dl><div class="btns"><button id="bNextLap" class="main" hidden></button><button id="bAgain" class="main" data-first>다시 출격</button><button id="bHome" class="sub">처음으로</button></div></div></section>
+<div id="fade"></div>
+<div id="load"><b>강철 날개</b><div id="bar"><i></i></div><span>캐릭터 불러오는 중</span></div>
+<script>
+  document.getElementById('how').textContent = matchMedia('(pointer: coarse)').matches
+    ? '왼쪽 화면을 끌어 움직이고, 공격 버튼은 누르고 있어도 됩니다. 붉은 원이 차기 전에 돌진으로 피하세요.'
+    : '이동 WASD, 공격 J 또는 마우스, 돌진 Space, 필살 K, 일시정지 Esc';
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

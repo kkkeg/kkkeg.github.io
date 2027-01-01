@@ -1,0 +1,151 @@
+// Playing with friends. The host's page runs the monsters; every page runs its own hero and
+// decides for itself whether that hero was hit, so a dodge that looked right is right.
+import { Session, r2 } from './net.js';
+import { Hero, HEROES, turn, clamp } from './actors.js';
+import { KINDS, Minion } from './minions.js';
+import { sfx } from './sound.js';
+import { unleash } from './specials.js';
+import { byId } from './upgrades.js';
+import { KINDS_OF_ROOM } from './runs.js';
+const { sin, cos, min, max, hypot, atan2, abs, random, PI } = Math, $ = s => document.querySelector(s);
+const ST = ['rise', 'move', 'wind', 'act', 'stun', 'vanish', 'rush', 'die', 'sleep', 'walk', 'rest', 'slam', 'charge', 'saws', 'shell', 'stabs', 'rain', 'laser', 'stomp', 'call', 'cut', 'wave', 'spikes', 'shade', 'breath', 'tail', 'leap', 'icicle', 'claws', 'lava', 'eyes', 'whirl', 'storms', 'pull', 'axes', 'chop', 'horn', 'prism', 'stars', 'blink', 'rays', 'tide', 'geyser', 'knives', 'clones'], KN = Object.keys(KINDS), SH = ['orb', 'eye', 'saw', 'cres', 'ice', 'axe'], FX = ['warnCircle', 'warnLine', 'ring', 'burst', 'slash', 'pillar', 'zap', 'row'];
+const RK = KINDS_OF_ROOM, r0 = w => num(w.r, 0, 4) | 0;
+const SHOT = { orb: { y: 1.15, r: .32, T: 3, soft: true }, eye: { y: .95, r: .34, T: 5, soft: true }, saw: { y: .8, r: .6, T: 4, bounce: 1 }, cres: { y: 1, r: .55, T: 3 }, ice: { y: 1, r: .36, T: 2.6, soft: true }, axe: { y: .9, r: .6, T: 3.4, bounce: 1 } }, CAP = 64; // added to the number of a captain
+const num = (v, a = -1e4, b = 1e4) => { v = +v; return v > a ? v < b ? v : b : a; }; // also turns NaN into a
+export const nick = s => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim().slice(0, 10) || '친구';
+export const DUEL_OFF = new Set(['bolt', 'blast', 'nano']), ARENA = [0, 1, 3, 2, 0];
+
+class Ally extends Hero {
+  constructor(G, id, peer, name, foe) {
+    super(G, id); Object.assign(this, { peer, name, foe, rad: .5, h: this.K.h, kind: 'foe', st: 'move', actN: -1, nx: 0, nz: 0, nyaw: 0, nvx: 0, nvz: 0, age: 0 }); G.scene.add(this.c.root); this.ringM.material.color.set(foe ? 0xff4a30 : 0x58e08a);
+    const t = this.tag = document.createElement('div'); t.className = 'tag' + (foe ? ' foe' : ''); const b = document.createElement('b'); b.textContent = name; this.bar = document.createElement('i'); this.note = document.createElement('em'); t.append(b, this.bar, this.note); $('#tags').append(t);
+  }
+  remove() { super.remove(); this.tag.remove(); this.gone = true; }
+  hit() { this.flash = 1; }
+  // s: x z yaw vx vz act actN hp maxHp flags
+  sync(s, mods) {
+    if (!Array.isArray(s)) return; const key = mods.join(); if (key !== this.key) { this.key = key; this.mods = new Set(mods); this.looks(); this.ringM.material.color.set(this.foe ? 0xff4a30 : 0x58e08a); }
+    this.nx = num(s[0]) / 100; this.nz = num(s[1]) / 100; this.nyaw = num(s[2]) / 100; this.nvx = num(s[3], -2500, 2500) / 100; this.nvz = num(s[4], -2500, 2500) / 100; this.age = 0; this.hp = num(s[7], 0); this.maxHp = num(s[8], 1); const f = num(s[9], 0);
+    const dead = !!(f & 1); if (dead && !this.dead) { this.deadT = 0; this.atk = this.spT = this.dashT = 0; sfx('kill'); } this.dead = dead; this.st = dead ? 'die' : 'move'; this.inv = f & 2 ? .3 : 0; this.guard = f & 4 ? 0 : 1; this.help = num(s[10], 0, 100);
+    if (s[6] !== this.actN) { const first = this.actN < 0; this.actN = s[6]; const a = num(s[5], 0, 5); if (first || dead) return; if (a >= 1 && a <= 3) { this.atk = a; this.atkD = [0, .34, .32, .5][a] / this.tempo; this.atkT = .04; this.hitDone = false; } else if (a === 4) { this.atk = 0; this.dashT = .22; this.ghostT = 0; sfx('dash'); } else if (a === 5) { this.atk = 0; this.spT = 1.25; this.spDone = false; sfx('charge'); this.G.say(this.pos, this.K.sp, '#' + this.K.beam.toString(16).padStart(6, '0'), 1); } }
+    if (hypot(this.nx - this.pos.x, this.nz - this.pos.z) > 4) this.pos.set(this.nx, 0, this.nz);
+  }
+  strike() {
+    const G = this.G, n = this.atk, big = n === 3, x = this.pos.x, z = this.pos.z; G.fx.slash(x, 1.15, z, this.yaw, (this.reach + (big ? .35 : 0)) * 1.05, n === 2 ? -1 : 1, big ? 0 : n === 2 ? -.22 : .22, this.slashC, big ? .3 : .22); sfx('swing');
+    if (big && this.has('wave')) G.shoot({ own: true, fake: true, x, y: 1, z, yaw: this.yaw, v: 13, r: 1.05, dmg: 0, T: .85, pierce: true, kind: 'wave', c: this.slashC });
+  }
+  update(dt) {
+    const G = this.G; this.t += dt; this.age += dt; this.flash = max(0, this.flash - dt * 6); const q = min(1, dt * 13), a = min(this.age, .16); this.pos.x += (this.nx + this.nvx * a - this.pos.x) * q; this.pos.z += (this.nz + this.nvz * a - this.pos.z) * q; this.yaw = turn(this.yaw, this.nyaw, q); this.vel.set(this.nvx, 0, this.nvz);
+    if (this.dashT > 0) { this.dashT -= dt; if ((this.ghostT -= dt) <= 0) { this.ghostT = .05; G.fx.ghost(this.c, this.has('wings') ? 0x40e0a0 : this.K.col[1]); } }
+    if (this.atk) { this.atkT += dt; const k = this.atkT / this.atkD; if (!this.hitDone && k > (this.atk === 3 ? .46 : .36)) { this.hitDone = true; this.strike(); } if (k >= 1) this.atk = 0; }
+    if (this.spT > 0) { this.spT -= dt; if (this.spT < .75 && !this.spDone) { this.spDone = true; unleash(G, this, false); } }
+    if (this.has('cannon') && G.state === 'play' && !this.dead && (this.gunT -= dt) <= 0) { const e = this.foe ? G.hero : G.nearest(this.pos, 12); if (e && !e.dead && hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 12) { this.gunT = 1.35; this.recoil = 1; for (const s of [1, -1]) { const x = this.pos.x + cos(this.yaw) * .32 * s, z = this.pos.z - sin(this.yaw) * .32 * s; G.shoot({ own: true, fake: true, x, y: 1.9, z, yaw: atan2(e.pos.x - x, e.pos.z - z), v: 15, r: .4, dmg: 0, T: 1.1, kind: 'bolt', c: 0x7af0ff }); } } else this.gunT = .3; }
+    this.pose(dt, 0); this.c.root.position.copy(this.pos); this.c.root.rotation.y = this.yaw; this.c.u.uFlash.value = this.flash * .7; this.core.material.opacity = .45;
+  }
+}
+
+export class Coop {
+  constructor(G, X, room, hostPeer, mode, name) {
+    Object.assign(this, { G, X, mode, duel: mode === 'duel', name, run: 0, pn: 0, k: 0, ph: 'lobby', go: 0, score: {}, allies: [], vol: [], kid: 0, eid: 0, winner: '' }); const s = this.s = new Session(room, hostPeer); this.host = !hostPeer; s.onEvent = (...a) => this.event(...a); G.allies = this.allies; G.tier = 0;
+  }
+  get max() { return this.duel ? 2 : 4; }
+  get size() { return (this.host ? this.admit().length : this.s.friends().length) + 1; }
+  admit() { const fr = this.s.friends().map(f => f.peer); if (this.ph === 'lobby') { this.adm = (this.adm || []).filter(p => fr.includes(p)); for (const p of fr) if (this.adm.length < this.max - 1 && !this.adm.includes(p)) this.adm.push(p); } return this.adm || []; }
+  // More friends, more trouble: the crowd grows first and each monster only gets a little tougher, so that
+  // crowd x toughness stays near +75% a friend. A boss is alone, so all of it goes into the boss, who calls helpers instead.
+  get boss() { return this.duel ? 1 : 1 + .72 * (this.started - 1); }
+  get tough() { return this.duel ? 1 : 1 + .24 * (this.started - 1); }
+  get crowd() { return this.duel ? 1 : 1 + .38 * (this.started - 1); }
+  // ---- sending
+  cast(type, ...a) { if (this.host) this.s.send(0, type, ...a); }
+  fx(i, a) { this.cast('fx', i, ...a.filter(v => typeof v !== 'function').map(v => v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, r2(x)])) : v)); }
+  shot(o) { if (this.host && !o.own) { const k = SH.indexOf(o.kind); this.vol.push(k, o.x * 10 | 0, o.z * 10 | 0, o.yaw * 100 | 0, o.v * 10 | 0, o.dmg, o.c); } }
+  wound(e, n, kb, kx, kz, frost) { this.s.send(this.s.hostPeer, 'hit', e.id, n, kb, kx, kz, frost ? 1 : 0); }
+  strike(foe, n, from, big) { if (foe.dead || foe.inv > 0) return false; const h = this.G.hero; this.s.send(foe.peer, 'duel', n * (big === 'beam' ? 2.2 : .68), foe.pos.x, foe.pos.z, from.x, from.z, h.has('frost') || h.K.chill ? 1 : 0); this.G.fx.impact(foe.pos.x, 1.3, foe.pos.z, h.slashC, !!big); this.G.combo(); return true; }
+  tick(dt) {
+    const G = this.G, h = G.hero, s = this.s; if (this.vol.length) { for (let i = 0; i < this.vol.length; i += 70) this.cast('sh', this.vol.slice(i, i + 70)); this.vol.length = 0; }
+    s.state.i = { n: this.name, h: h.id, m: [...h.mods], k: this.k, r: G.all ? 1 : 0, o: this.host ? 1 : 0 };
+    s.state.s = [h.pos.x * 100 | 0, h.pos.z * 100 | 0, atan2(sin(h.yaw), cos(h.yaw)) * 100 | 0, h.vel.x * 100 | 0, h.vel.z * 100 | 0, h.act, h.actN, Math.ceil(h.hp), h.maxHp, (h.dead ? 1 : 0) | (h.inv > 0 ? 2 : 0) | (h.guard <= 0 ? 4 : 0), h.downT / 2.5 * 100 | 0];
+    if (this.host) s.state.w = { u: this.run, p: this.ph, q: this.admit(), r: G.roomI, t: G.tier, d: G.lvI, k: RK.indexOf(G.kind), o: G.doors ? G.doors.map(q => RK.indexOf(q.k)) : [], n: this.pn, g: this.go, c: G.cleared ? 1 : 0, z: this.started || 1, y: this.keep ? 1 : 0, i: this.sid, l: this.kit || 0, j: this.skip ? 1 : 0, s: this.score, v: this.winner, e: this.ph === 'lobby' || this.duel ? [] : G.enemies.map(e => [e.id, KN.indexOf(e.kind) + (e.elite ? CAP : 0), e.pos.x * 100 | 0, e.pos.z * 100 | 0, atan2(sin(e.yaw), cos(e.yaw)) * 100 | 0, ST.indexOf(e.st), e.pack()]) };
+    s.tick(dt); if (s.closed) return; const fr = s.friends();
+    if (!this.host) { const o = s.seen.get(s.hostPeer); this.hostGone = (this.hostGone || 0) + dt; if (o && o.quiet < 12) this.hostGone = 0; const w = o?.d?.w; if (w && Array.isArray(w.q)) { this.party = [s.hostPeer, ...w.q]; this.out = w.q.includes(s.me) ? 0 : (this.out || 0) + dt; if (this.out > 4 || (this.out && !this.run && w.u)) return this.X.leave(w.u ? '이미 시작한 방입니다' : '방이 가득 찼습니다'); } if (this.hostGone > (this.joined ? .5 : 6)) return this.X.leave(this.joined ? '방장이 방을 닫았습니다' : '방장과 연결하지 못했습니다'); if (o) this.joined = true; if (o && o.quiet > 2.5 && !this.lag) { this.lag = true; G.toast('방장을 기다리는 중', '방장 화면이 잠시 멈췄습니다', 4000); } else if (o && o.quiet < 1) this.lag = false; }
+    if (this.ph !== 'lobby') {
+      for (const a of [...this.allies]) if (!fr.some(f => f.peer === a.peer)) { this.allies.splice(this.allies.indexOf(a), 1); G.enemies = G.enemies.filter(e => e !== a); a.remove(); G.toast(`${a.name} 님이 나갔습니다`, this.duel ? '' : '남은 사람끼리 이어갑니다'); if (this.duel) return this.X.leave(`${a.name} 님이 나갔습니다`); }
+      for (const f of fr) { const i = f.d.i; if (!i || !Array.isArray(f.d.s) || (this.party && !this.party.includes(f.peer))) continue; const id = HEROES[i.h] ? i.h : 'hero'; let a = this.allies.find(q => q.peer === f.peer); if (a && a.id !== id) { a.remove(); this.allies.splice(this.allies.indexOf(a), 1); a = null; } if (!a && G.ready) { a = new Ally(G, id, f.peer, nick(i.n), this.duel); this.allies.push(a); } if (a) { a.picked = +i.k || 0; if (f.fresh) { a.sync(f.d.s, (Array.isArray(i.m) ? i.m : []).filter(m => byId(m))); } if (this.duel && !G.enemies.includes(a)) G.enemies.push(a); } f.fresh = false; }
+      if (this.host) this.lead(dt); else this.follow(s.seen.get(s.hostPeer)?.d?.w, dt);
+      if (!this.duel) this.rescue(dt);
+    } else if (!this.host) this.follow(s.seen.get(s.hostPeer)?.d?.w, dt);
+  }
+  rescue(dt) { // a fallen hero gets up when a friend stands next to them
+    const h = this.G.hero; if (!h.dead || this.G.state !== 'play') return; const near = this.allies.some(a => !a.dead && hypot(a.pos.x - h.pos.x, a.pos.z - h.pos.z) < 2); h.downT = max(0, h.downT + (near ? dt : -dt * .5)); if (h.downT >= 2.5) h.revive();
+  }
+  down() { }
+  // ---- host
+  start(tier = 0, keep = false) {
+    this.started = this.size; this.party = [this.s.me, ...this.admit()]; if (!keep) this.score = {}; this.keep = keep; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.kit = 0; this.skip = false; if (!keep || !this.sid) this.sid = random().toString(36).slice(2, 8); this.fresh(tier, keep); this.stage(this.duel ? ARENA[0] : 0); this.ask();
+  }
+  // go on from the party's save: everyone puts their own kit back on
+  load(r) {
+    if (!r) return; this.started = this.size; this.party = [this.s.me, ...this.admit()]; this.score = {}; this.keep = false; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.sid = r.sid; this.kit = max(1, r.mods.reduce((a, m) => a + (r.lvl?.[m] || 1), 0) + (+r.boost || 0)); this.skip = !r.pick; this.G.tier = r.tier; this.X.wearKit(r); this.stage(r.room); this.ask();
+  }
+  fresh(tier, keep) { const G = this.G, h = G.hero; G.tier = tier; G.fresh = []; if (!keep) { h.reset(); h.looks(); G.kills = 0; G.runT = 0; G.offered = new Set(); this.X.fresh(); } else { h.dead = false; h.hp = h.maxHp; } }
+  stage(i) { // enter a room and take a place beside (or across from) the others
+    const G = this.G, h = G.hero; this.X.enter(i); this.allies.forEach(a => { a.st = 'move'; }); const n = this.party || [this.s.me, this.s.hostPeer], all = [...new Set([...n, this.s.me])].sort(), me = all.indexOf(this.s.me); if (this.duel) { const top = !this.host; h.pos.set(0, 0, top ? -G.room.D / 2 + 4.5 : G.room.D / 2 - 4.5); h.yaw = top ? 0 : PI; h.hp = h.maxHp; h.dead = false; h.gauge = 0; h.charges = h.maxCharges; h.inv = 0; h.guard = 0; } else h.pos.x = (me - (all.length - 1) / 2) * 1.5;
+  }
+  ask() { if (this.skip) { this.k = this.host ? this.pn : this.want; this.X.hold(); this.G.toast('친구를 기다리는 중', '', 60000); return; } const d = this.duel, r = Object.values(this.score).reduce((a, b) => a + b, 0) + 1; this.X.offer(d ? `${r}번째 대결에 쓸 장비를 고르세요` : this.G.cleared ? this.G.roomI === 2 ? '보스와 싸우기 전에 장비를 고르세요' : '다음 방에 가져갈 장비를 고르세요' : this.G.tier ? `${this.G.tier + 1}단계에 가져갈 장비를 고르세요` : '출격 전에 장비를 하나 고르세요', () => { this.k = this.host ? this.pn : this.want; this.G.state = 'wait'; this.G.toast('친구를 기다리는 중', '모두 고르면 시작합니다', 60000); }); }
+  cleared() { this.skip = this.G.kind === 'rest'; this.ph = 'pick'; this.pn++; this.ask(); } // called once the room is clean
+  squad() { return [this.G.hero, ...this.allies]; }
+  lead(dt) {
+    const G = this.G;
+    if (this.ph === 'pick' && G.state === 'wait' && this.allies.every(a => a.picked >= this.pn)) { this.ph = 'play'; if (G.cleared && !this.duel) { this.go = 1; this.X.openGate(); } else { this.go = 0; this.X.roomIn(); } return; }
+    if (this.ph !== 'play' || G.state !== 'play' || G.cut) return; const sq = this.squad();
+    if (this.duel) { const out = sq.filter(a => a.dead); if (out.length) { this.ph = 'rest'; this.T = 2.6; const w = sq.find(a => !a.dead), id = w ? w.peer || this.s.me : ''; if (id) this.score[id] = (this.score[id] || 0) + 1; this.last = id; this.verdict(id); } return; }
+    if (sq.every(a => a.dead)) { this.ph = 'lost'; G.lose(); return; }
+    if (this.go && G.doors) { for (const a of sq) { const d = !a.dead && this.X.inDoor(a.pos); if (d) { this.go = 0; G.kind = d.k; this.X.nextRoom(); break; } } }
+    else if (this.go && sq.some(a => a.pos.z < -G.room.D / 2 + .5)) { this.go = 0; this.X.nextRoom(); }
+  }
+  verdict(id) { const me = this.s.me, a = this.score[me] || 0, b = Object.entries(this.score).reduce((m, [k, v]) => k === me ? m : m + (+v || 0), 0); this.G.toast(!id ? '무승부' : id === me ? '이번 판 승리' : '이번 판 패배', `${a} : ${b}`, 2400); sfx(id === me ? 'win' : 'lose'); }
+  rounds(dt) { // host: between two duel rounds
+    if (this.ph !== 'rest' || (this.T -= dt) > 0) return; const w = Object.keys(this.score).find(k => this.score[k] >= 2); if (w) { this.winner = w; this.ph = 'won'; this.end(w === this.s.me); return; } this.ph = 'pick'; this.pn++; this.stage(ARENA[Object.values(this.score).reduce((a, b) => a + b, 0) % ARENA.length]); this.ask();
+  }
+  stats() { const me = this.s.me, h = this.G.hero, n = m => [...m].map(x => byId(x).name).join(', ') || '없음', f = this.allies[0]; return [['점수', `${this.score[me] || 0} : ${Object.entries(this.score).reduce((m, [k, v]) => k === me ? m : m + (+v || 0), 0)}`], ['내 장비', n(h.mods)], ['상대 장비', f ? n(f.mods) : '없음']]; }
+  end(win) { const G = this.G; G.state = 'over'; G.result = win; G.endT = .6; sfx(win ? 'win' : 'lose'); }
+  // ---- guests
+  follow(w, dt) {
+    const G = this.G; if (w && typeof w === 'object') { G.lvI = num(w.d ?? 1, 0, 3) | 0; this.doors = Array.isArray(w.o) ? w.o.map(i => RK[i]).filter(Boolean).slice(0, 2) : []; if (r0(w) !== G.roomI || G.state !== 'play') G.kind = RK[w.k] || 'fight'; } if (!w || typeof w !== 'object' || !w.u) return; const p = w.p, n = num(w.n, 0), r = clamp(num(w.r, 0, 4) | 0, 0, 4); this.started = num(w.z, 1, 4); this.score = w.s && typeof w.s === 'object' ? w.s : {};
+    if (w.u !== this.run) { if (!G.all) return; const first = !this.run; this.run = w.u; this.ph = 'pick'; this.rm = -1; this.keep = !!w.y; this.sid = String(w.i || '').slice(0, 8); const kit = num(w.l, 0, 60), t = num(w.t, 0, 99) | 0; if (kit) { const q = this.X.crew(); G.tier = t; this.X.wearKit(q && q.sid === this.sid ? q : null, kit); } else this.fresh(t, this.keep && !first); this.stage(r); this.rm = r; }
+    if (p === 'pick' && this.k < n && this.want !== n && (G.state === 'play' || G.state === 'over' || G.state === 'ended' || G.state === 'title' || this.want === undefined || G.state === 'party' || G.state === 'wait')) { if (this.duel && this.pick0) this.stage(r); this.rm = r; this.pick0 = true; this.want = n; this.skip = !!w.j; this.ph = 'pick'; if (w.c && !this.duel && !G.cleared) this.X.cleared(); this.ask(); }
+    if (p === 'play') { if (r !== this.rm && (G.state === 'play' || G.state === 'fade')) { this.rm = r; this.stage(r); G.kind = RK[w.k] || 'fight'; this.X.arrive(); this.X.fade(); this.X.roomIn(); } else if (G.state === 'wait') { this.ph = 'play'; if (w.g) this.X.openGate(); else this.X.roomIn(); } this.ph = 'play'; if (w.c && !G.cleared && G.state === 'play') this.X.cleared(); }
+    if (p === 'rest' && this.ph === 'play') { this.ph = 'rest'; const me = this.s.me, a = num(w.s?.[me] || 0, 0), old = this.own || 0; this.own = a; const b = Object.entries(this.score).reduce((m, [k, v]) => k === me ? m : m + num(v, 0), 0), o2 = this.opp || 0; this.opp = b; this.verdict(a > old ? me : b > o2 ? 'x' : ''); }
+    if ((p === 'won' || p === 'lost') && this.ph !== p) { this.ph = p; this.own = this.opp = 0; this.winner = String(w.v || ''); if (this.duel) this.end(this.winner === this.s.me); else if (p === 'won') G.win(); else G.lose(); }
+    if (this.duel || r !== G.roomI || !Array.isArray(w.e) || G.state === 'party') return; const live = new Set();
+    for (const q of w.e.slice(0, 24)) {
+      if (!Array.isArray(q)) continue; const id = q[0], k = num(q[1], 0, CAP * 2), kind = KN[k % CAP], st = ST[q[5]], d = q[6]; if (!kind || !st || !Array.isArray(d)) continue; live.add(id); const x = num(q[2]) / 100, z = num(q[3]) / 100, yaw = num(q[4]) / 100; let e = this.G.enemies.find(o => o.id === id);
+      if (!e) { if (KINDS[kind].boss) { e = G.boss; if (!e || e.kind !== kind || e.gone) continue; } else { if (st === 'die') continue; e = new Minion(G, kind, x, z, k >= CAP); e.nx = x; e.nz = z; e.nyaw = yaw; G.enemies.push(e); } e.id = id; e.net = true; }
+      e.sync(st, d, x, z, yaw);
+    }
+    for (const e of G.enemies) if (e.net && !live.has(e.id) && e.st !== 'die') { if (e.boss) { if (w.c || p === 'won') { e.st = 'die'; e.stT = 2.6; } } else { e.st = 'die'; e.stT = .4; } }
+  }
+  // ---- things friends tell us
+  event(from, type, a) {
+    const G = this.G, h = G.hero, host = from.peer === this.s.hostPeer;
+    if (type === 'hit' && this.host && !this.duel) { const e = G.enemies.find(o => o.id === a[0]); if (e && e.hp > 0) { if (a[5]) e.slow = 1.6; G.fx.impact(e.pos.x, min(1.7, e.h * .5), e.pos.z, 0x9fe8ff, false); G.wound(e, num(a[1], 0, 400), num(a[2], 0, 12), num(a[3], -1, 1), num(a[4], -1, 1), from.peer); } return; }
+    if (type === 'duel' && this.duel) { const n = num(a[0], 0, 60); let r = 0; if (hypot(h.pos.x - num(a[1]), h.pos.z - num(a[2])) < 2.8 && this.ph === 'play') { const g = h.guard, ok = h.hurt(n, { x: num(a[3]), z: num(a[4]) }); r = ok ? h.took : g !== h.guard ? -1 : 0; if (ok && a[5]) h.cold = 1.3; } this.s.send(from.peer, 'res', r); return; }
+    if (type === 'res' && this.duel) { const f = this.allies[0]; if (!f) return; const n = num(a[0], -1, 200); if (n > 0) { f.hit(); G.say(f.pos, Math.round(n), '#ffffff', 1.1); sfx('hit'); if (h.K.drain) h.heal(1.5); } else if (n < 0) G.say(f.pos, '막힘', '#9ff4ff'); return; }
+    if (type === 'kt') { const k = G.kits.find(q => q.id === a[0]); if (k) G.takeKit(k, false); return; }
+    if (!host) return;
+    if (type === 'sh') { const v = a[0]; if (Array.isArray(v)) for (let i = 0; i + 6 < v.length; i += 7) { const kind = SH[v[i]]; if (kind && G.shots.length < 200) G.shoot({ kind, ...SHOT[kind], x: num(v[i + 1]) / 10, z: num(v[i + 2]) / 10, yaw: num(v[i + 3]) / 100, v: num(v[i + 4], 0, 200) / 10, dmg: num(v[i + 5], 0, 60), c: num(v[i + 6], 0, 0xffffff) }); } sfx('shot'); return; }
+    if (type === 'fx') { const f = FX[a[0]], b = a.slice(1); if (f && G.fx.live.length < 300) { if (f === 'burst') b[3] = num(b[3], 0, 60); G.fx[f](...b); } return; }
+    if (type === 'ar') { G.smite(num(a[0]), num(a[1]), num(a[2], 0, 12), num(a[3], 0, 60), { x: num(a[4]), z: num(a[5]) }, !!a[6]); return; }
+    if (type === 'ln') { G.lane(...a.slice(0, 6).map(v => num(v)), true); return; }
+    if (type === 'pl') { G.pool(num(a[0]), num(a[1]), num(a[2], 0, 4), num(a[3], 0, 6), num(a[4], 0, 0xffffff), true); return; }
+    if (type === 'limb') { G.boss?.limb?.(num(a[0]), num(a[1])); return; }
+    if (type === 'cry') { if (typeof a[0] === 'string' && a[0].length < 12) sfx(a[0]); return; }
+    if (type === 'qk') { G.shake(num(a[0], 0, 1)); return; }
+    if (type === 'tell') { G.toast(String(a[0]).slice(0, 30), String(a[1] || '').slice(0, 50), num(a[2], 500, 4000)); return; }
+    if (type === 'hush') { G.hush(true); return; }
+    if (type === 'kit') { G.drop(num(a[0]), num(a[1]), a[2]); return; }
+    if (type === 'kill') { const kind = KN[num(a[0], 0, KN.length - 1) | 0], e = { pos: { x: num(a[1]), z: num(a[2]) }, kind, boss: !!KINDS[kind].boss, h: KINDS[kind].h || 4, rad: .5 }; G.fell(e); if (a[3] === this.s.me.slice(0, 5)) G.slain(e); }
+  }
+  leave() { this.s.close(); for (const a of this.allies) a.remove(); this.G.enemies = this.G.enemies.filter(e => e.kind !== 'foe'); this.allies.length = 0; this.G.allies = []; $('#tags').textContent = ''; }
+}

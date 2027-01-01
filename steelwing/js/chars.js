@@ -49,14 +49,14 @@ export function charMaterial(n, rim = 0x88bbff, rimPower = .55, gain = 1) {
   const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
   const u = mat.userData.u = {
     uC: { value: new THREE.Vector4(...m.cx) }, uFoot: { value: m.foot }, uA: { value: new THREE.Vector4(...m.arm) }, uAk: { value: m.arm[4] }, uFlash: { value: 0 }, uFlashC: { value: new THREE.Color(1, 1, 1) },
-    uRim: { value: new THREE.Color(rim).multiplyScalar(rimPower) }, uGlow: { value: 1 }, uDis: { value: 0 }, uGain: { value: gain }, uSw: { value: new THREE.Vector4() }, uCl: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uRim: { value: new THREE.Color(rim).multiplyScalar(rimPower) }, uGlow: { value: 1 }, uDis: { value: 0 }, uGain: { value: gain }, uSw: { value: new THREE.Vector4() }, uCl: { value: new THREE.Vector4(0, 0, 0, 0) }, uDye: { value: new THREE.Vector4(1, 1, 1, 0) },
   };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 rest; varying vec4 vR; varying vec3 vO; uniform vec4 uSw,uCl;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=rest; vO=normal; if(uCl.w>0.&&abs(rest.y-position.y-uCl.y)<1.){ float q=clamp((uCl.x-rest.y)/uCl.x,0.,1.); q*=q*uCl.w; float w=rest.x*.02+rest.y*.012; transformed.x+=q*(uSw.x+uCl.z*sin(uSw.w*3.1+w)); transformed.z+=q*(uSw.z+uCl.z*(.7*sin(uSw.w*2.6+w*1.7)+.4*sin(uSw.w*6.3-rest.y*.03+rest.x*.03))); transformed.y+=q*uSw.y; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vR; varying vec3 vO; uniform vec4 uC,uA; uniform float uAk,uFoot,uFlash,uGlow,uDis,uGain; uniform vec3 uRim,uFlashC;`)
+      varying vec4 vR; varying vec3 vO; uniform vec4 uC,uA; uniform float uAk,uFoot,uFlash,uGlow,uDis,uGain; uniform vec3 uRim,uFlashC; uniform vec4 uDye;`)
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
       vec4 art(float x,float y){ return texture2D(map, vec2(x/${TW}.,y/${TH}.)); }`)
       .replace('#include <map_fragment>', `
@@ -70,6 +70,7 @@ export function charMaterial(n, rim = 0x88bbff, rimPower = .55, gain = 1) {
       float wf=pow(max(on.z,0.),2.5)+.02*step(0.,on.z), wb=pow(max(-on.z,0.),2.5)+.02*step(on.z,0.);
       float ws=pow(abs(on.x),3.)*sw*smoothstep(.5,.95,ts.a)*2.2;
       vec3 tx=(tf.rgb*wf+tb.rgb*wb+ts.rgb*ws)/(wf+wb+ws);
+      if(uDye.w>0.){ float l=dot(tx,vec3(.3,.55,.15)); tx=mix(tx,mix(uDye.rgb*(.05+1.55*l),vec3(1.),smoothstep(.55,1.,l)*.75),uDye.w); }
       diffuseColor.rgb*=min(tx*uGain,vec3(1.));
       float mx=max(tx.r,max(tx.g,tx.b)), mn=min(tx.r,min(tx.g,tx.b));
       float glow=smoothstep(.55,.95,mx)*smoothstep(.6,.85,(mx-mn)/(mx+.001));`)
@@ -96,4 +97,11 @@ export function makeChar(n, height, rim, rimPower, gain) {
     q.userData.home = q.position.clone();
   }
   const cl = CLOTH[n]; if (cl) mat.userData.u.uCl.value.set(cl[0], piv.torso.y, cl[1], cl[2]); return { root, body, J, mat, u: mat.userData.u, s, piv };
+}
+// Friends who picked the same hero each get a colour of their own; the first keeps the original.
+const C = { red: ['빨강', 0xff4a3a], blue: ['파랑', 0x3d84ff], green: ['초록', 0x35d06a], violet: ['보라', 0xa866ff], gold: ['노랑', 0xffc02e] }, set = s => s.split(' ').map(k => ({ name: C[k][0], c: C[k][1] }));
+const COOL = set('red green violet'), WARM = set('blue green violet'), DARK = set('green gold blue'), SETS = { flame: WARM, tree: WARM, viking: WARM, horned: WARM, beast: WARM, rust: WARM, mage: DARK, hood: DARK };
+export const dyeOf = (id, i) => i > 0 && (SETS[id] || COOL)[i - 1] || null;
+export function dye(h, i) { // h: a Hero; i: 0 for the original, or 1 to 3
+  const d = dyeOf(h.id, i); i = d ? i : 0; if ((h.skin || 0) === i) return; h.skin = i; const c = new THREE.Color(d ? d.c : 0xffffff); h.c.u.uDye.value.set(c.r, c.g, c.b, d ? .78 : 0);
 }

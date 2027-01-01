@@ -1,11 +1,13 @@
 // Playing with friends. The host's page runs the monsters; every page runs its own hero and
 // decides for itself whether that hero was hit, so a dodge that looked right is right.
+import * as THREE from 'three';
 import { Session, r2 } from './net.js';
 import { Hero, HEROES, turn, clamp } from './actors.js';
 import { KINDS, Minion } from './minions.js';
 import { sfx } from './sound.js';
 import { unleash } from './specials.js';
 import { byId } from './upgrades.js';
+import { dye, dyeOf } from './chars.js';
 import { KINDS_OF_ROOM } from './runs.js';
 const { sin, cos, min, max, hypot, atan2, abs, random, PI } = Math, $ = s => document.querySelector(s);
 const ST = ['rise', 'move', 'wind', 'act', 'stun', 'vanish', 'rush', 'die', 'sleep', 'walk', 'rest', 'slam', 'charge', 'saws', 'shell', 'stabs', 'rain', 'laser', 'stomp', 'call', 'cut', 'wave', 'spikes', 'shade', 'breath', 'tail', 'leap', 'icicle', 'claws', 'lava', 'eyes', 'whirl', 'storms', 'pull', 'axes', 'chop', 'horn', 'prism', 'stars', 'blink', 'rays', 'tide', 'geyser', 'knives', 'clones'], KN = Object.keys(KINDS), SH = ['orb', 'eye', 'saw', 'cres', 'ice', 'axe'], FX = ['warnCircle', 'warnLine', 'ring', 'burst', 'slash', 'pillar', 'zap', 'row'];
@@ -24,6 +26,7 @@ class Ally extends Hero {
   }
   remove() { super.remove(); this.tag.remove(); this.gone = true; }
   hit() { this.flash = 1; }
+  wear(i) { if ((this.skin || 0) === i) return; dye(this, i); const d = dyeOf(this.id, i); this.tag.style.color = d ? '#' + new THREE.Color(d.c).lerp(new THREE.Color(1, 1, 1), .45).getHexString() : ''; }
   // s: x z yaw vx vz act actN hp maxHp flags
   sync(s, mods) {
     if (!Array.isArray(s)) return; const key = mods.join(); if (key !== this.key) { this.key = key; this.mods = new Set(mods); this.looks(); this.ringM.material.color.set(this.foe ? 0xff4a30 : 0x58e08a); }
@@ -70,9 +73,11 @@ export class Coop {
     if (this.ph !== 'lobby') this.sids = undefined; else if (!this.sids || (this.sidT -= dt) <= 0) { this.sidT = 3; this.sids = this.duel ? [] : this.X.sids(); } // the parties this phone has a save of
     if (!this.duel && this.host && document.activeElement?.id === 'saveName') h.inv = max(h.inv, .4); // typing a name in the middle of a fight
     s.state.s = [h.pos.x * 100 | 0, h.pos.z * 100 | 0, atan2(sin(h.yaw), cos(h.yaw)) * 100 | 0, h.vel.x * 100 | 0, h.vel.z * 100 | 0, h.act, h.actN, Math.ceil(h.hp), h.maxHp, (h.dead ? 1 : 0) | (h.inv > 0 ? 2 : 0) | (h.guard <= 0 ? 4 : 0), h.downT / 2.5 * 100 | 0];
-    if (this.host) s.state.w = { u: this.run, p: this.ph, q: this.admit(), r: G.roomI, t: G.tier, d: G.lvI, k: RK.indexOf(G.kind), o: G.doors ? G.doors.map(q => RK.indexOf(q.k)) : [], n: this.pn, g: this.go, c: G.cleared ? 1 : 0, z: this.started || 1, y: this.keep ? 1 : 0, i: this.sid, nm: this.nm, l: this.kit || 0, j: this.skip ? 1 : 0, s: this.score, v: this.winner, e: this.ph === 'lobby' || this.duel ? [] : G.enemies.map(e => [e.id, KN.indexOf(e.kind) + (e.elite ? CAP : 0), e.pos.x * 100 | 0, e.pos.z * 100 | 0, atan2(sin(e.yaw), cos(e.yaw)) * 100 | 0, ST.indexOf(e.st), e.pack()]) };
+    if (this.host) this.paint();
+    if (this.host) s.state.w = { u: this.run, x: this.skins, p: this.ph, q: this.admit(), r: G.roomI, t: G.tier, d: G.lvI, k: RK.indexOf(G.kind), o: G.doors ? G.doors.map(q => RK.indexOf(q.k)) : [], n: this.pn, g: this.go, c: G.cleared ? 1 : 0, z: this.started || 1, y: this.keep ? 1 : 0, i: this.sid, nm: this.nm, l: this.kit || 0, j: this.skip ? 1 : 0, s: this.score, v: this.winner, e: this.ph === 'lobby' || this.duel ? [] : G.enemies.map(e => [e.id, KN.indexOf(e.kind) + (e.elite ? CAP : 0), e.pos.x * 100 | 0, e.pos.z * 100 | 0, atan2(sin(e.yaw), cos(e.yaw)) * 100 | 0, ST.indexOf(e.st), e.pack()]) };
     if (s.state.z && !document.hidden) s.state.z = 0; s.tick(dt); if (s.closed) return; const fr = s.friends();
     if (!this.host) { const o = s.seen.get(s.hostPeer); this.hostGone = (this.hostGone || 0) + dt; if (o && fr.includes(o)) this.hostGone = 0; const w = o?.d?.w; if (w && Array.isArray(w.q)) { this.party = [s.hostPeer, ...w.q]; this.out = w.q.includes(s.me) ? 0 : (this.out || 0) + dt; if (this.out > 4 || (this.out && !this.run && w.u)) return this.X.leave(w.u ? '이미 시작한 방입니다' : '방이 가득 찼습니다'); } if (this.hostGone > (this.joined ? .5 : 6)) return this.X.leave(this.joined ? '방장이 방을 나갔습니다' : '방장과 연결하지 못했습니다'); if (o) this.joined = true; }
+    dye(h, this.skin(s.me)); for (const a of this.allies) a.wear(this.skin(a.peer));
     if (this.ph !== 'lobby') {
       for (const a of [...this.allies]) if (!fr.some(f => f.peer === a.peer)) { this.allies.splice(this.allies.indexOf(a), 1); G.enemies = G.enemies.filter(e => e !== a); a.remove(); G.toast(`${a.name} 님이 나갔습니다`, this.duel ? '' : '남은 사람끼리 이어갑니다'); if (this.duel) return this.X.leave(`${a.name} 님이 나갔습니다`); }
       for (const f of fr) { const i = f.d.i; if (!i || !Array.isArray(f.d.s) || (this.party && !this.party.includes(f.peer))) continue; const id = HEROES[i.h] ? i.h : 'hero'; let a = this.allies.find(q => q.peer === f.peer); if (a && a.id !== id) { a.remove(); this.allies.splice(this.allies.indexOf(a), 1); a = null; } if (!a && G.ready) { a = new Ally(G, id, f.peer, nick(i.n), this.duel); this.allies.push(a); } if (a) { a.picked = +i.k || 0; const was = a.away || 0; a.away = s.away(f) ? was + dt : 0; if (was <= 1 && a.away > 1) { a.told = true; if (!this.duel) G.toast(`${a.name} 님이 자리를 비웠습니다`, '돌아오면 바로 이어서 합니다', 2200); } else if (!a.away && a.told) { a.told = false; if (!this.duel) G.toast(`${a.name} 님이 돌아왔습니다`, '', 1600); } if (f.fresh) { a.sync(f.d.s, (Array.isArray(i.m) ? i.m : []).filter(m => byId(m))); } if (this.duel && !G.enemies.includes(a)) G.enemies.push(a); } f.fresh = false; }
@@ -80,6 +85,14 @@ export class Coop {
       if (!this.duel) this.rescue(dt);
     } else if (!this.host) this.follow(s.seen.get(s.hostPeer)?.d?.w, dt);
   }
+  // ---- colours: who wears which, kept for as long as they stay with the same hero. The host decides, so all see the same.
+  paint() {
+    const was = this.skinOf || new Map(), now = this.skinOf = new Map(), G = this.G, hero = p => p === this.s.me ? G.hero.id : this.s.seen.get(p)?.d?.i?.h || was.get(p)?.h, all = [this.s.me, ...this.admit()], used = new Set();
+    for (const p of all) { const h = hero(p), q = was.get(p); if (q && q.h === h && !used.has(h + q.i)) { used.add(h + q.i); now.set(p, q); } }
+    for (const p of all) if (!now.has(p)) { const h = hero(p); let i = 0; while (i < 3 && used.has(h + i)) i++; used.add(h + i); now.set(p, { h, i }); }
+    this.skins = all.map(p => now.get(p).i);
+  }
+  skin(p) { const w = this.host ? null : this.s.seen.get(this.s.hostPeer)?.d?.w, a = this.host ? this.skins : w?.x, q = this.host ? [this.s.me, ...this.admit()] : [this.s.hostPeer, ...(Array.isArray(w?.q) ? w.q : [])], i = Array.isArray(a) ? a[q.indexOf(p)] : 0; return i === 1 || i === 2 || i === 3 ? i : 0; }
   // The fight stands still while the host, whose page moves the monsters, or the opponent in a duel is in another app.
   get held() { if (this.ph === 'lobby') return ''; if (this.duel) { const a = this.allies[0]; return a?.away > .5 ? a.name : ''; } if (this.host) return ''; const o = this.s.seen.get(this.s.hostPeer); return o && this.s.away(o) ? nick(o.d?.i?.n) : ''; }
   // this page goes out of sight, or comes back
@@ -157,5 +170,5 @@ export class Coop {
     if (type === 'kit') { G.drop(num(a[0]), num(a[1]), a[2]); return; }
     if (type === 'kill') { const kind = KN[num(a[0], 0, KN.length - 1) | 0], e = { pos: { x: num(a[1]), z: num(a[2]) }, kind, boss: !!KINDS[kind].boss, h: KINDS[kind].h || 4, rad: .5 }; G.fell(e); if (a[3] === this.s.me.slice(0, 5)) G.slain(e); }
   }
-  leave() { this.s.close(); for (const a of this.allies) a.remove(); this.G.enemies = this.G.enemies.filter(e => e.kind !== 'foe'); this.allies.length = 0; this.G.allies = []; $('#tags').textContent = ''; }
+  leave() { dye(this.G.hero, 0); this.s.close(); for (const a of this.allies) a.remove(); this.G.enemies = this.G.enemies.filter(e => e.kind !== 'foe'); this.allies.length = 0; this.G.allies = []; $('#tags').textContent = ''; }
 }

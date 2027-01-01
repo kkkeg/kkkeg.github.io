@@ -26,7 +26,7 @@ function pair(c, part, n, side, [x, y, z], k, bend, open, sway, speed, clear, ti
 }
 // a single piece that is drawn on one side and trails behind
 function lone(c, part, n, side, [x, y, z], k, bend, open, sway, speed) { c.flap ||= []; const g = new THREE.Group(); g.add(piece(n, k, bend)); g.position.set(x, y, z); c.J[part].add(g); c.flap.push({ g, s: side, open, sway, speed, o: c.flap.length * .35 }); }
-export function flap(c, t, k = 1) { const w = drape(c, t); if (!c.flap) return; const on = c.u.uDis.value < .5; for (const f of c.flap) { const a = sin(t * f.speed - f.o); f.g.visible = on; f.g.rotation.set(-w.a * .1, f.s * (f.open + a * f.sway * k + w.a * .34) - w.b * .22, f.s * a * f.sway * .35 * k - w.b * .1); } }
+export function flap(c, t, k = 1) { const w = drape(c, t); c.live?.(t, k); if (!c.flap) return; const on = c.u.uDis.value < .5; for (const f of c.flap) { const a = sin(t * f.speed - f.o); f.g.visible = on; f.g.rotation.set(-w.a * .1, f.s * (f.open + a * f.sway * k + w.a * .34) - w.b * .22, f.s * a * f.sway * .35 * k - w.b * .1); } }
 // Something to hold: the drawing's tip points away from the grip, like the built blades.
 export function held(n, k, turn = PI / 2, grip) {
   const g = new THREE.Group(), q = new THREE.Group(), m = piece(n, k); m.rotation.x = PI; q.rotation.y = turn; q.add(m); g.add(q); g.userData.blade = q; if (grip) { const [r, a, b, color] = grip, s = new THREE.Mesh(new THREE.CylinderGeometry(r, r, b - a, 8).translate(0, (a + b) / 2, 0), new THREE.MeshLambertMaterial({ color })); s.castShadow = true; g.add(s); } return g;

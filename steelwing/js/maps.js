@@ -1,5 +1,5 @@
 import { harbor, tower, temple, wood } from './maps2.js';
-import { themed, toys, beach, pond, chapel, acid, nest, altar, crowsNest, palace } from './maps3.js';
+import { themed, toys, beach, worldEnd, chapel, acid, nest, altar, crowsNest, palace } from './maps3.js';
 // Five more places, each in four versions: three rooms on the way and the boss's own ground.
 import * as THREE from 'three';
 import { rnd, canvas, tex, L, B, add, halo, speckle, makeGate, lights, follow, scrap, hangar, bones, reef, roots } from './world.js';
@@ -97,7 +97,6 @@ export const STAGES = [
   { name: '바이킹 항구', boss: 'viking', rooms: own(harbor), cast: ['crab', 'parrot', 'barrel'], waves: [['a3 b1', 'c2 b1', 'a2 b2'], ['a3 b2', 'c3 b1', 'A b2'], ['c2 a2', 'b3 a2', 'C a2 b1']], set: 1, trick: 1 },
   { name: '물놀이 해변', boss: 'pup', rooms: themed(harbor, beach), cast: ['crab', 'jelly', 'peng'], waves: [['a3 b1', 'c3 b1', 'a3 b2'], ['a3 b2', 'c3 a2', 'A b2'], ['c4', 'b3 a2', 'A c2 b1']], set: 11, trick: 5, tint: [1, 1.12, 1.3], tag: '물놀이' },
   { name: '마왕성', boss: 'horned', rooms: own(castle), cast: ['armor', 'candle', 'bat'], waves: [['a4 c1', 'c3 b1', 'A a2'], ['b3 a2', 'c3 a2', 'A c2 b1'], ['c4', 'a4 b3', 'A c2 a1']], set: 2, trick: 2 },
-  { name: '검은 연못', boss: 'duck', rooms: themed(ice, pond), cast: ['armor', 'ice', 'boar'], waves: [['a3 b2', 'c2 b1', 'A a2'], ['b3 a2', 'c3 a1', 'A c2 b1'], ['c3 b2', 'a4 b2', 'A c2 a1']], set: 12, trick: 8, tint: [0.95, 0.62, 0.62], tag: '검은' },
   { name: '별의 탑', boss: 'mage', rooms: own(tower), cast: ['chess', 'book', 'cat'], waves: [['a2 b2', 'c3 b1', 'A b2'], ['b3 c1', 'a3 c1', 'C b3'], ['c4', 'b4 a1', 'A c2 b1']], set: 3, trick: 3 },
   { name: '가라앉은 예배당', boss: 'prophet', rooms: themed(temple, chapel), cast: ['imp', 'book', 'bat'], waves: [['a3 b2', 'c3 b1', 'A b2'], ['b3 c2', 'a4 c1', 'C b2'], ['c3 a3', 'b4 a2', 'A c2 b1']], set: 13, trick: 2, tint: [0.72, 1.2, 0.85], tag: '교단의' },
   { name: '고철장', boss: 'rust', rooms: own(scrap), cast: ['crane', 'drone', 'dog'], waves: [['c2 a2', 'a4 b1', 'c3 b1'], ['C a3', 'c2 b3', 'a4 c2'], ['c3 b2', 'A c2', 'C A b1']], set: 4, trick: 4 },
@@ -111,10 +110,12 @@ export const STAGES = [
   { name: '화산', boss: 'beast', rooms: own(volcano), cast: ['imp', 'magma', 'boar'], waves: [['a3 b2', 'c3 a1', 'A a2 b1'], ['a5 b2', 'C b2', 'c3 b3'], ['c3 a2', 'A C', 'a3 b3 c2']], set: 8, trick: 8 },
   { name: '구름 유적', boss: 'storm', rooms: own(sky), cast: ['beetle', 'cloud', 'mantis'], waves: [['b4 a1', 'c3 b2', 'a3 b2'], ['A b3', 'a3 c2', 'c4 b3'], ['A C', 'c4 b3', 'A C c2']], set: 9, trick: 9 },
   { name: '암흑 왕궁', boss: 'king', rooms: themed(castle, palace), cast: ['armor', 'magma', 'fox'], waves: [['a4 b2', 'c4 b1', 'A c2'], ['a5 b2', 'c3 b3', 'A C'], ['c5 b2', 'A C b2', 'A C a2 b2']], set: 18, trick: 2, tint: [0.7, 0.58, 0.95], tag: '왕의' },
+  { name: '세상의 끝', boss: 'sun', end: true, rooms: themed(sky, worldEnd), cast: ['turtle', 'lamp', 'mantis'], waves: [['a4 b2', 'c3 b2', 'A c2'], ['c4 b2', 'a4 b3', 'C a3'], ['c4 a2', 'A C b2', 'A C c2 b2']], set: 12, trick: 3, tint: [0.78, 0.62, 0.6], tag: '종말의' },
 ];
 export const stageOf = tier => STAGES[tier % STAGES.length];
 // After every boss has fallen once, the same bosses come back on different ground.
-export const placeOf = (tier, i) => STAGES[(tier + Math.floor(tier / STAGES.length)) % STAGES.length].rooms[i];
-export const setOf = tier => STAGES[(tier + Math.floor(tier / STAGES.length)) % STAGES.length].set, DUEL_SET = [0, 2, 6, 8, 9];
+const where = tier => { const n = STAGES.length, b = tier % n; return b === n - 1 ? b : (b + Math.floor(tier / n)) % (n - 1); }; // the last one never leaves its altar
+export const placeOf = (tier, i) => STAGES[where(tier)].rooms[i];
+export const setOf = tier => STAGES[where(tier)].set, DUEL_SET = [0, 2, 6, 8, 9];
 export const DUEL = [hangar, () => castle(3), () => ice(1), () => volcano(1), () => sky(0)];
 export function parse(s, cast) { const n = {}, elites = []; for (const q of s.split(' ')) { const k = cast['abc'.indexOf(q[0].toLowerCase())]; if (q[0] < 'a') elites.push(k); else n[k] = +q.slice(1); } return { n, elites }; }

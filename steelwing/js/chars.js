@@ -1,10 +1,12 @@
 // Characters: 3D meshes inflated from the four-view sheets, textured with the original art.
 import * as THREE from 'three';
+import { makeSun } from './sun.js';
 
 const TW = 2048, TH = 1152;
 const store = {};
 export let meta = null;
-export const charReady = n => !!store[n];
+const BUILT = { sun: makeSun }; // characters made of solids need no files
+export const charReady = n => !!store[n] || !!BUILT[n];
 
 async function bytes(url, tick) {
   const r = await fetch(url);
@@ -87,6 +89,7 @@ export function charMaterial(n, rim = 0x88bbff, rimPower = .55, gain = 1) {
 const CLOTH = { mage: [430, 26, 1], hood: [430, 24, 1.35], flame: [470, 16, .8], king: [520, 18, .9], prophet: [400, 16, .9], seer: [420, 22, 1], witch: [420, 22, 1] }; // robes and coat tails: where the cloth begins, how much it ripples, how loose it is
 const PARENT = { head: 'torso', armR: 'torso', armL: 'torso', foreR: 'armR', foreL: 'armL', shinR: 'thighR', shinL: 'thighL' };
 export function makeChar(n, height, rim, rimPower, gain) {
+  if (BUILT[n]) return BUILT[n](height, rim, rimPower);
   const { m, parts } = store[n], s = height / m.foot * 1.06;
   const mat = charMaterial(n, rim, rimPower, gain), root = new THREE.Group(), body = new THREE.Group(), J = { body };
   body.scale.setScalar(s); root.add(body);
@@ -101,7 +104,7 @@ export function makeChar(n, height, rim, rimPower, gain) {
 }
 // Friends who picked the same hero each get a colour of their own; the first keeps the original.
 const C = { red: ['빨강', 0xff4a3a], blue: ['파랑', 0x3d84ff], green: ['초록', 0x35d06a], violet: ['보라', 0xa866ff], gold: ['노랑', 0xffc02e] }, set = s => s.split(' ').map(k => ({ name: C[k][0], c: C[k][1] }));
-const COOL = set('red green violet'), WARM = set('blue green violet'), DARK = set('green gold blue'), SETS = { flame: WARM, tree: WARM, viking: WARM, horned: WARM, beast: WARM, rust: WARM, mage: DARK, hood: DARK, crimson: WARM, titan: WARM, bolt: WARM, toy: WARM, duck: DARK, spider: DARK, king: set('red green blue'), seer: DARK, witch: DARK, soldier: set('red blue violet'), ranger: set('red gold violet'), prophet: set('red blue violet'), robo: set('green violet gold') };
+const COOL = set('red green violet'), WARM = set('blue green violet'), DARK = set('green gold blue'), SETS = { flame: WARM, tree: WARM, viking: WARM, horned: WARM, beast: WARM, rust: WARM, mage: DARK, hood: DARK, crimson: WARM, titan: WARM, bolt: WARM, toy: WARM, duck: DARK, spider: DARK, king: set('red green blue'), seer: DARK, witch: DARK, soldier: set('red blue violet'), ranger: set('red gold violet'), prophet: set('red blue violet'), robo: set('green violet gold'), sun: set('blue green violet') };
 // what is not on screen gives its picture back to the graphics chip; it is sent again when needed
 export function rest(keep) { for (const n in store) if (!keep.has(n)) store[n].tex.dispose(); }
 export const dyeOf = (id, i) => i > 0 && (SETS[id] || COOL)[i - 1] || null;

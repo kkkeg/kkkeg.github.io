@@ -4,6 +4,7 @@ import { makeChar } from './chars.js';
 import { KINDS, dress, legs } from './minions.js';
 import { rot, turn, clamp, ring } from './actors.js';
 import { flap } from './gear.js';
+import { sfx } from './sound.js';
 const { sin, cos, PI, min, max, abs, atan2, hypot, random } = Math;
 
 // e: seconds since the move began. run: only where the monsters live. hot: touch radius right now, on every page.
@@ -75,6 +76,14 @@ export class Lord {
   wake() { this.st = 'walk'; this.stT = .9; }
   hit() { this.flash = 1; }
   face(q, k) { const h = this.G.aim(this).pos, a = atan2(h.x - this.pos.x, h.z - this.pos.z); this.yaw = k ? turn(this.yaw, a, k) : a; }
+  // the heaviest of them: comes down out of the sky, and the ground shakes at every stride
+  tread(dt, mv) {
+    const { G, pos: p } = this, c = G.state === 'story' || G.cut?.kind === 'tale' ? -.2 : G.cut?.kind === 'boss' ? G.cut.t : 9, col = this.K.col; if (c < .8) { this.fell = false; this.lift = c < 0 ? 40 : (1 - (c / .8) ** 2) * 9; return this.lift; }
+    if (this.fell === false) { this.fell = true; this.lift = 0; G.shake(1); sfx('boom'); sfx('rumble'); for (const r of [4, 7, 11]) G.fx.ring(p.x, p.z, r, r > 5 ? col : 0xffc060, r / 9); G.fx.crack(p.x, p.z, col, 4.5); G.fx.burst(p.x, .4, p.z, 60, { c: 0xffb040, v: 13, up: 6 }); for (let i = 0; i < 10; i++) G.fx.pillar(p.x + sin(i * .628) * 3.4, p.z + cos(i * .628) * 3.4, i % 2 ? col : 0xffb040, 4.5); }
+    const J = this.J, a = (this.pace = (this.pace || 0) + dt * mv) / .95 * PI + PI / 2, S = sin(a), C = cos(a), low = this.tired, up = MOVES[this.st] ? 1 : 0, k = min(1, dt * (low ? 5 : 9)), d = low ? .8 : .1 + up * .14;
+    rot(J.thighL, -S * .46 * mv - d, 0, .05 + up * .07, k); rot(J.thighR, S * .46 * mv - (low ? .55 : up * -.2), 0, -.05 - up * .07, k); rot(J.shinL, max(0, C) * .75 * mv + (low ? 1.25 : .16 + up * .1), 0, 0, k); rot(J.shinR, max(0, -C) * .75 * mv + (low ? 1.3 : .1 + up * .16), 0, 0, k);
+    const s = this.pace % .95; if (s < (this.was || 0) - .4) { G.shake(.16); sfx('rumble'); G.fx.ring(p.x, p.z, 3, 0x6a3a2a, .5); G.fx.burst(p.x, .1, p.z, 10, { c: 0x8a6a5a, v: 4, up: 1.5, s: .5 }); } this.was = s; return sin(s / .95 * PI) * .14 * mv - (low ? .45 : .03 + up * .05);
+  }
   step(v, dt) { this.pos.x += sin(this.yaw) * v * dt; this.pos.z += cos(this.yaw) * v * dt; }
   each(t0, gap, n, e, f) { while (this.did < n && e >= t0 + this.did * gap) f(this.did++); }
   go(a) { this.st = this.last = a; this.e = this.did = this.q = this.cried = 0; this.vy = undefined; }
@@ -99,7 +108,7 @@ export class Lord {
     const gh = A?.ghost; u.uDis.value = gh && e < gh[1] + .25 ? e < gh[1] ? min(.98, e / gh[1] * 1.6) : max(0, .98 - (e - gh[1]) * 5) : 0; if (this.w) this.w.visible = u.uDis.value < .5; if (!this.net || mv) G.bound(p, this.rad);
     const sp = A?.spin, spin = sp && e > sp[0] ? sp[1] ? min(1, (e - sp[0]) / sp[1]) * PI * 2 : e * 15 : 0; this.c.root.position.copy(p); this.c.root.rotation.y = this.yaw + spin; this.phase += dt * 8 * mv;
     let y = 0; if (A?.air) { const q = (e % 1.25 - .2) / .8; y = q > 0 && q < 1 ? sin(q * PI) * 4.2 : 0; } const s = sin(this.phase), c = cos(this.phase), fl = this.kind === 'storm' || this.kind === 'mage' || !!D.fl;
-    if (fl) { y += .3 + sin(t * 2.2) * .14; if (J.swirl) J.swirl.rotation.y -= dt * (A?.hot || A?.spin ? 17 : 6); } else { legs(J, s, c, mv * .9, k); y += abs(c) * .08 * mv; } if (this.tired) y -= fl ? .25 : .12; this.lift += (y - this.lift) * min(1, dt * 20); this.c.body.position.y = this.lift;
+    if (D.heavy) y += this.tread(dt, mv); else if (fl) { y += .3 + sin(t * 2.2) * .14; if (J.swirl) J.swirl.rotation.y -= dt * (A?.hot || A?.spin ? 17 : 6); } else { legs(J, s, c, mv * .9, k); y += abs(c) * .08 * mv; } if (this.tired) y -= fl ? .25 : .12; this.lift += (y - this.lift) * min(1, dt * 20); this.c.body.position.y = this.lift;
     const w = A && (A.arm !== 'claw' ? e < .55 || this.lift > .8 : e % (A.per || .62) < (A.per || .62) * .64), arm = A ? A.arm === 'wide' ? 'wide' : w ? A.arm : 'down' : 'idle', P = ARM[arm], q = arm === 'down' ? .5 : k, lean = this.tired ? .45 : S === 'cut' ? .45 : S === 'rush' || S === 'roll' ? .85 : A && !w ? .28 : A ? -.1 : .06 + mv * .1, look = clamp(atan2(sin(atan2(dx, dz) - this.yaw), cos(atan2(dx, dz) - this.yaw)), -.6, .6);
     rot(J.torso, lean + sin(t * 1.9) * .025, S === 'claws' ? (floor2(e / .62) ? -.5 : .5) * (w ? -1 : 1) : 0, this.tired ? sin(t * 8) * .05 : 0, k); rot(J.head, (this.tired ? .35 : S === 'breath' ? -.3 : 0) - lean * .5, spin ? 0 : look, 0, k); rot(J.armR, P[0] + (arm === 'idle' ? -s * .3 * mv : 0), 0, -P[2], q); rot(J.armL, P[1] + (arm === 'idle' ? s * .3 * mv : 0), 0, P[2], q); rot(J.foreR, arm === 'idle' ? -.55 : -.15, 0, 0, k); rot(J.foreL, arm === 'idle' ? -.65 : -.25, 0, 0, k);
     if (this.tail) { this.tail.rotation.y = sin(t * 2.3) * .28; this.tail.rotation.x = sin(t * 1.4) * .06; } if (this.w) this.w.rotation.x += ((S === 'sleep' ? .75 : arm === 'idle' ? -1 : -.2) - this.w.rotation.x) * .3;

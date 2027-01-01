@@ -102,15 +102,16 @@ const FLAG_AT = { beetle: [0, 1, -.64], boar: [0, 1.1, -.4], barrel: [0, 1, -.56
 
 export const isMob = k => !!MODELS[k];
 const made = {}, model = k => made[k] ||= sculpt(...MODELS[k]); let flag;
-function paint(rim, power) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), u = mat.userData.u = { uFlash: { value: 0 }, uFlashC: { value: new THREE.Color(1, 1, 1) }, uRim: { value: new THREE.Color(rim).multiplyScalar(power) }, uGlow: { value: 1 }, uT: { value: 0 }, uDis: { value: 0 } };
+export function paint(rim, power, unit = 1) { // unit: how many of its own units make one of the sculptor's
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), u = mat.userData.u = { uFlash: { value: 0 }, uFlashC: { value: new THREE.Color(1, 1, 1) }, uRim: { value: new THREE.Color(rim).multiplyScalar(power) }, uGlow: { value: 1 }, uT: { value: 0 }, uDis: { value: 0 }, uDye: { value: new THREE.Vector4(1, 1, 1, 0) } };
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux; varying vec2 vX; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvX=aux; vO=position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vX; varying vec3 vO; uniform float uFlash,uGlow,uDis,uT; float h3(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); } float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); } uniform vec3 uRim,uFlashC;')
+    Object.assign(sh.uniforms, u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux; varying vec2 vX; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvX=aux; vO=position/' + unit.toFixed(1) + ';');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vX; varying vec3 vO; uniform float uFlash,uGlow,uDis,uT; uniform vec4 uDye; float h3(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); } float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); } uniform vec3 uRim,uFlashC;')
       .replace('#include <map_fragment>', 'if(uDis>0.){ float q=fract(sin(dot(floor(vO*17.),vec3(12.9,78.2,37.7)))*43758.5); if(q<uDis) discard; } float gr=n3(vO*5.)*.6+n3(vO*13.)*.4, vn=smoothstep(.06,.0,abs(n3(vO*4.+7.)-.5)); diffuseColor.rgb*=mix(1.,(.45+.85*gr)*(1.-.55*vn),1.-vX.x);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif(uDye.w>0.){ float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(uDye.rgb*(.05+1.55*l),vec3(1.),smoothstep(.55,1.,l)*.75),uDye.w); }')
       .replace('#include <emissivemap_fragment>', 'vec3 nn=normalize(vNormal)*(gl_FrontFacing?1.:-1.), vv=normalize(vViewPosition); float fr=pow(1.-abs(dot(nn,vv)),3.), sp=pow(max(dot(nn,normalize(vv+vec3(.35,.9,.25))),0.),26.)*vX.y; totalEmissiveRadiance+=diffuseColor.rgb*vX.x*(1.25+.35*sin(uT*3.3))*uGlow+uRim*fr*(1.-vX.x)+vec3(.55)*sp*(.3+.7*uGlow)+diffuseColor.rgb*.12;')
       .replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,uFlashC,uFlash);\n#include <opaque_fragment>');
-  }; mat.customProgramCacheKey = () => 'mob'; return mat;
+  }; mat.customProgramCacheKey = () => 'mob' + unit; return mat;
 }
 export function makeMob(kind, height, rim, power, captain) {
   const parts = model(kind), s = height / 2, mat = paint(rim, power), root = new THREE.Group(), body = new THREE.Group(), J = { body }, piv = {}; body.scale.setScalar(s); root.add(body);

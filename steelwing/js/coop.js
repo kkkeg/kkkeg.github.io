@@ -10,7 +10,7 @@ import { byId } from './upgrades.js';
 import { dye, dyeOf, charReady } from './chars.js';
 import { KINDS_OF_ROOM } from './runs.js';
 const { sin, cos, min, max, hypot, atan2, abs, random, PI } = Math, $ = s => document.querySelector(s);
-const ST = ['rise', 'move', 'wind', 'act', 'stun', 'vanish', 'rush', 'die', 'sleep', 'walk', 'rest', 'slam', 'charge', 'saws', 'shell', 'stabs', 'rain', 'laser', 'stomp', 'call', 'cut', 'wave', 'spikes', 'shade', 'breath', 'tail', 'leap', 'icicle', 'claws', 'lava', 'eyes', 'whirl', 'storms', 'pull', 'axes', 'chop', 'horn', 'prism', 'stars', 'blink', 'rays', 'tide', 'geyser', 'knives', 'clones', 'board', 'roll', 'feathers', 'grasp', 'sweep', 'sting', 'arms', 'crows', 'cage'], KN = Object.keys(KINDS), SH = ['orb', 'eye', 'saw', 'cres', 'ice', 'axe'], FX = ['warnCircle', 'warnLine', 'ring', 'burst', 'slash', 'pillar', 'zap', 'row'];
+const ST = ['rise', 'move', 'wind', 'act', 'stun', 'vanish', 'rush', 'die', 'sleep', 'walk', 'rest', 'slam', 'charge', 'saws', 'shell', 'stabs', 'rain', 'laser', 'stomp', 'call', 'cut', 'wave', 'spikes', 'shade', 'breath', 'tail', 'leap', 'icicle', 'claws', 'lava', 'eyes', 'whirl', 'storms', 'pull', 'axes', 'chop', 'horn', 'prism', 'stars', 'blink', 'rays', 'tide', 'geyser', 'knives', 'clones', 'board', 'roll', 'feathers', 'grasp', 'sweep', 'sting', 'arms', 'crows', 'cage', 'eclipse', 'spiral', 'collapse', 'crush'], KN = Object.keys(KINDS), SH = ['orb', 'eye', 'saw', 'cres', 'ice', 'axe'], FX = ['warnCircle', 'warnLine', 'ring', 'burst', 'slash', 'pillar', 'zap', 'row', 'dusk'];
 const RK = KINDS_OF_ROOM, r0 = w => num(w.r, 0, 4) | 0;
 const SHOT = { orb: { y: 1.15, r: .32, T: 3, soft: true }, eye: { y: .95, r: .34, T: 5, soft: true }, saw: { y: .8, r: .6, T: 4, bounce: 1 }, cres: { y: 1, r: .55, T: 3 }, ice: { y: 1, r: .36, T: 2.6, soft: true }, axe: { y: .9, r: .6, T: 3.4, bounce: 1 } }, CAP = 64; // added to the number of a captain
 const num = (v, a = -1e4, b = 1e4) => { v = +v; return v > a ? v < b ? v : b : a; }; // also turns NaN into a
@@ -163,6 +163,7 @@ export class Coop {
     if (type === 'fx') { const f = FX[a[0]], b = a.slice(1); if (f && G.fx.live.length < 300) { if (f === 'burst') b[3] = num(b[3], 0, 60); G.fx[f](...b); } return; }
     if (type === 'ar') { G.smite(num(a[0]), num(a[1]), num(a[2], 0, 12), num(a[3], 0, 60), { x: num(a[4]), z: num(a[5]) }, !!a[6]); return; }
     if (type === 'ln') { G.lane(...a.slice(0, 6).map(v => num(v)), true); return; }
+    if (type === 'bl') { G.blot(a.slice(2, 8).map(v => num(v)), num(a[0], 0, 4), num(a[1], 0, 60), true); return; }
     if (type === 'pl') { G.pool(num(a[0]), num(a[1]), num(a[2], 0, 4), num(a[3], 0, 6), num(a[4], 0, 0xffffff), true); return; }
     if (type === 'limb') { G.boss?.limb?.(num(a[0]), num(a[1])); return; }
     if (type === 'cry') { if (typeof a[0] === 'string' && a[0].length < 12) sfx(a[0]); return; }

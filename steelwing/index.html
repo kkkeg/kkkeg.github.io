@@ -44,7 +44,8 @@
 <div id="toast" role="status"></div>
 <div id="hold" hidden><div class="panel"><strong></strong><p>다른 앱을 보고 있습니다. 돌아오면 바로 이어집니다.</p><button id="bHold" class="sub">방 나가기</button></div></div>
 <div id="tut" hidden role="status"><small></small><strong></strong><p></p><div><i></i></div><button id="bSkip">건너뛰기</button></div>
-<div id="card"><strong>눈알 나무 괴물</strong><span>둥지의 주인</span></div>
+<div id="card"><strong>눈알 나무 괴물</strong><span>둥지의 주인</span><q></q></div>
+<div id="cap" hidden role="status"><i class="face"></i><div><strong></strong><p></p></div><button id="bCap" hidden>건너뛰기</button></div>
 
 <section id="title" class="screen" hidden>
   <div class="top"><h1>강철 날개</h1><p id="record"></p></div>
@@ -82,7 +83,8 @@
   <div class="opt" id="lvRow"><strong>난이도</strong><div class="seg" data-k="level" role="group" aria-label="난이도"></div><p id="lvText"></p></div>
   <div class="opt"><strong>진동</strong><div class="seg" data-k="buzz" role="group" aria-label="진동"></div><p id="bzText"></p></div>
   <div class="row"><button id="bTut" class="sub" hidden>조작 연습</button> <button id="bSound2" class="sub"><span>소리 끄기</span></button> <button id="bQuit" class="sub">처음으로</button></div></div></section>
-<section id="end" class="screen" hidden><div class="panel"><h2 id="endHead"></h2><p id="endText"></p><dl id="endStats"></dl><div class="btns"><button id="bNextLap" class="main" hidden></button><button id="bAgain" class="main" data-first>다시 출격</button><button id="bHome" class="sub">처음으로</button></div></div></section>
+<section id="story" class="screen" hidden><button id="bTaleSkip">건너뛰기</button><div id="tale"><i class="face"></i><div><strong></strong><p aria-live="polite"></p></div><div class="foot"><small id="taleN"></small><button id="bTale" data-first>다음</button></div></div></section>
+<section id="end" class="screen" hidden><div class="panel"><h2 id="endHead"></h2><div id="endTale" hidden><i class="face"></i><p></p></div><p id="endText"></p><dl id="endStats"></dl><div class="btns"><button id="bNextLap" class="main" hidden></button><button id="bAgain" class="main" data-first>다시 출격</button><button id="bHome" class="sub">처음으로</button></div></div></section>
 <div id="fade"></div>
 <div id="load"><b>강철 날개</b><div id="bar"><i></i></div><span>캐릭터 불러오는 중</span></div>
 <script>

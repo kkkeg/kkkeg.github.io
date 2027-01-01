@@ -22,13 +22,13 @@ export const KINDS = {
   storm: { name: '회오리 왕', boss: true, show: 2.7, gain: 1, rim: 0xbfe4ff, col: 0x6ac0ff, text: '하늘의 왕. 몸을 돌리며 쫓아오고, 화가 나면 주변을 빨아들입니다.' },
   toy: { name: '태엽 왕', boss: true, show: 2.6, gain: 1.15, rim: 0xffc0d8, col: 0xff6aa8, text: '장난감 공장의 주인. 꽃다발을 들고 웃지만 바닥의 절반을 한꺼번에 터뜨립니다. 불이 안 켜진 칸으로 피하세요.' },
   pup: { name: '아기 상어', boss: true, show: 2.3, gain: 1.15, rim: 0xc8f4ff, col: 0x4fc8ff, text: '해변의 대장. 몸을 말아 벽에 튕기며 굴러다닙니다. 다 구르고 나면 어지러워서 멈춥니다.' },
-  duck: { name: '오리 흑기사', boss: true, show: 2.6, gain: 1.7, rim: 0xff8a7a, col: 0xff3a3a, text: '검은 연못의 기사. 귀여운 얼굴에 속지 마세요. 검은 깃털을 겹겹이 퍼뜨리고 칼로 파고듭니다.' },
   prophet: { name: '촉수 교주', boss: true, show: 2.7, gain: 1.5, rim: 0xa8ffd0, col: 0x5affb0, text: '가라앉은 예배당의 교주. 발밑에서 촉수가 따라 올라옵니다. 멈추지 말고 계속 움직이세요.' },
   chimera: { name: '합성 괴수', boss: true, show: 2.6, gain: 1.3, rim: 0x8affd0, col: 0x3affb0, text: '독 분지의 실패작. 세 갈래 광선을 풍차처럼 돌립니다. 광선과 같은 방향으로 도세요.' },
   spider: { name: '거미 왕', boss: true, show: 2.6, gain: 2, rim: 0xff8a9a, col: 0xff3a5a, text: '거미 둥지의 왕. 낫 같은 꼬리로 연달아 내려찍고, 찍은 자리에는 독이 남습니다.' },
   seer: { name: '여섯 팔 예언자', boss: true, show: 2.6, gain: 1.3, rim: 0xe08cff, col: 0xd05aff, text: '예언의 제단 주인. 여섯 팔로 세 방향씩 번갈아 내려칩니다. 방금 맞은 자리가 다음 안전한 자리입니다.' },
   witch: { name: '까마귀 마녀', boss: true, show: 2.6, gain: 1.4, rim: 0xd08cff, col: 0xa84aff, text: '까마귀 성의 마녀. 양쪽에서 까마귀 떼를 부릅니다. 줄 사이의 빈틈으로 지나가세요.' },
   king: { name: '암흑 왕', boss: true, show: 2.7, gain: 1.9, rim: 0xffc86a, col: 0x9a5aff, text: '마지막 왕. 어둠의 검으로 둘레를 가둔 뒤 한가운데를 내려칩니다. 가두기 전에 빈 곳으로 빠져나가세요.' },
+  sun: { name: '검은 태양신', boss: true, show: 2.5, view: 3, gain: 1, rim: 0xffb060, col: 0xff7a1a, text: '모든 것의 끝. 죽은 태양을 등에 진 신입니다. 일식이 시작되면 빛기둥 안만 안전합니다.' },
 };
 // The small fry. role: how it fights; fire: what it throws
 Object.assign(KINDS, {

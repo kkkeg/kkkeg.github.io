@@ -70,11 +70,14 @@ export const HEROES = {
   king: { name: '암흑 왕', text: '어둠의 구슬을 멀리 던짐. 맞은 자리 둘레도 함께 아픔', sp: '암흑 별', hp: 112, spd: 5.5, pow: 1.06, tempo: .9, reach: 2.2, h: 2.42, rim: 0xffc86a, gain: 1.8, hand: [-25, -180, 4], back: [50, 320, -110], gun: [110, 420, -60], core: [1.5, .3], col: [0xb07aff, 0x5a1ab8, 0xb88aff], beam: 0x9a5aff, cast: true, gunner: { kind: 'hex', R: 11, r: .5, v: 15, splash: 1.9, a: [[0, 0, 15]], b: [[0, 0, 26, .8, 14]] }, villain: true },
 };
 
+// a playable character stands a head taller than the small monsters
+const TALL = 1.22; for (const K of Object.values(HEROES)) { K.h *= TALL; K.core = [K.core[0] * TALL, K.core[1] * TALL]; }
+
 // saws, claws and roots take the place of a blade
 function bare(m) { const g = new THREE.Group(), B = new THREE.Group(); if (m) B.add(m); g.add(B); Object.assign(g.userData, { blade: B, core: new THREE.MeshLambertMaterial(), edge: new THREE.MeshBasicMaterial() }); return g; }
 export class Hero {
   constructor(G, id = 'hero') {
-    this.id = id; const K = this.K = HEROES[id]; this.G = G; const c = this.c = makeChar(id, K.h, K.rim, .5, K.gain), J = this.J = c.J, px = 1 / c.s;
+    this.id = id; const K = this.K = HEROES[id]; this.G = G; const c = this.c = makeChar(id, K.h, K.rim, .5, K.gain), J = this.J = c.J, px = TALL / c.s;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.reset();
     const o = this.extra = K.villain ? dress(id, c) : {}, mine = id === 'viking' || id === 'hood' || id === 'toy', none = id === 'beast' || id === 'tree' || id === 'shark' || K.fist || K.cast || id === 'chimera' || id === 'spider' || id === 'witch'; if (o.w) o.w.removeFromParent(); if (J.legL) { J.thighL = J.legL; J.thighR = J.legR; } if (o.saw) o.saw.removeFromParent(); for (const q of ['R', 'L']) { if (!J['arm' + q]) { J['arm' + q] = new THREE.Group(); J['fore' + q] = new THREE.Group(); J['arm' + q].add(J['fore' + q]); J.torso.add(J['arm' + q]); } if (!J['fore' + q]) { const f = J['fore' + q] = new THREE.Group(); f.position.set(...K.hand); if (q === 'L') f.position.x *= -1; J['arm' + q].add(f); f.userData.hand = true; } J['arm' + q].rotation.order = 'YXZ'; }
     this.own = !!c.flap && id !== 'tree';
@@ -88,7 +91,7 @@ export class Hero {
     const sh = new THREE.Shape(); [[0, .62], [.36, .4], [.36, -.14], [0, -.66], [-.36, -.14], [-.36, .4]].forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); sh.closePath();
     this.shield = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x4fdcff, transparent: true, opacity: .55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); this.shield.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(sh.getPoints()), new THREE.LineBasicMaterial({ color: 0xe9fdff })));
     c.root.add(this.shield); this.core = halo(K.col[2], 1.1, .55); this.core.position.set(0, ...K.core); c.root.add(this.core);
-    c.root.add(this.ringM = ring(0x5fdcff, .72)); this.actN = this.act = 0; this.looks();
+    c.root.add(this.ringM = ring(0x5fdcff, .8)); this.actN = this.act = 0; this.looks();
   }
   reset() { const hp = this.K.hp + 8 * this.G.perk('hp'); Object.assign(this, { lvl: {}, boost: 0, cold: 0, downT: 0, hp, maxHp: hp, gauge: 15 * this.G.perk('start'), inv: 0, dashT: 0, dashCd: 0, charges: 1, atk: 0, atkT: 0, atkN: 0, chain: 0, shT: 1, kick: 0, queued: 0, spT: 0, guard: 0, gunT: 1, phase: 0, t: 0, mods: new Set(), dead: false, flash: 0, hitDone: false, wingK: 0 }); }
   has(m) { return this.mods.has(m); }

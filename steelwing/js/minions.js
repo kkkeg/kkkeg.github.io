@@ -99,7 +99,7 @@ export function legs(J, s, c, amt, k) {
 
 export class Minion {
   constructor(G, kind, x, z, elite) {
-    const K = this.K = KINDS[kind], s = elite ? 1.5 : 1; Object.assign(this, { G, kind, elite, pos: new THREE.Vector3(x, 0, z), kb: new THREE.Vector3(), yaw: 0, t: random() * 9, st: 'rise', stT: .7, cd: .6 + random(), flash: 0, phase: 0, slow: 0, h: K.h * s, rad: K.rad * s, speed: elite ? K.spd * .85 : K.spd + random() * .4, dmg: Math.round(K.dmg * (elite ? 1.7 : 1)) });
+    const K = this.K = KINDS[kind], s = elite ? 1.5 : 1; Object.assign(this, { G, kind, elite, pos: new THREE.Vector3(x, 0, z), kb: new THREE.Vector3(), yaw: 0, t: random() * 9, st: 'rise', stT: .7, cd: .6 + random(), flash: 0, phase: 0, slow: 0, h: K.h * (elite ? s : .87), rad: K.rad * s, speed: elite ? K.spd * .85 : K.spd + random() * .4, dmg: Math.round(K.dmg * (elite ? 1.7 : 1)) });
     const T = this.T = G.trick;
     this.maxHp = this.hp = Math.round(K.hp * (elite ? 5.5 : 1) * (G.scale || 1) * G.lv.hp); const c = this.c = makeMob(kind, this.h, G.stage?.tint ? K.col : K.rim, .5, elite); if (G.stage?.tint) c.mat.color.setRGB(...G.stage.tint); if (T?.id === 'plate') this.plate = elite ? 4 : 2; this.mark = ring(elite ? 0xffb02a : 0xff4a30, this.rad * 1.5); c.root.add(this.mark); G.scene.add(c.root); this.J = c.J;
     this.yaw = atan2(G.hero.pos.x - x, G.hero.pos.z - z); c.u.uDis.value = 1; sfx('cast'); G.fx.ring(x, z, 1.8 * s, K.col, .7);

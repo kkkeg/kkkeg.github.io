@@ -54,7 +54,7 @@
   <p class="keys" id="how" role="status"></p>
 </section>
 <section id="slot" class="screen" hidden>
-  <div class="panel"><h2 id="slotHead"></h2><button id="bCont" class="main" data-first><b>이어하기</b><small></small></button><button id="bFresh" class="sub"><b>처음부터</b><small></small></button><p id="slotNote"></p><button id="bSlotBack" class="sub">돌아가기</button></div>
+  <div class="panel"><h2 id="slotHead"></h2><div id="slotList"></div><form id="newRow" novalidate><input id="newName" maxlength="14" autocomplete="off" placeholder="새 세이브 이름" aria-label="새 세이브 이름"><button id="bFresh" class="main">새로 시작</button></form><p id="slotNote" role="status"></p><button id="bSlotBack" class="sub">돌아가기</button></div>
 </section>
 <section id="shop" class="screen" hidden>
   <div class="panel"><h2>정비소</h2><p>싸워서 모은 부품으로 모든 기체를 강화합니다. 져도 그대로 남습니다.</p><p class="purse">가진 부품 <b id="shopN">0</b></p><div id="shopList"></div><button id="bShopBack" class="main" data-first>완료</button></div>
@@ -76,6 +76,7 @@
 </section>
 <section id="pick" class="screen" hidden><h2 id="pickHead"></h2><div id="cards"></div><button id="bRoll" class="sub" hidden></button></section>
 <section id="pause" class="screen" hidden><div class="panel"><h2>일시정지</h2><button id="bResume" class="main" data-first>계속하기</button>
+  <form class="opt" id="saveRow" novalidate hidden><strong>저장</strong><div id="saveLine"><input id="saveName" maxlength="14" autocomplete="off" placeholder="세이브 이름" aria-label="세이브 이름"><button id="bSave" class="sub">저장</button></div><p id="saveText" role="status"></p></form>
   <div class="opt" id="lvRow"><strong>난이도</strong><div class="seg" data-k="level" role="group" aria-label="난이도"></div><p id="lvText"></p></div>
   <div class="opt"><strong>진동</strong><div class="seg" data-k="buzz" role="group" aria-label="진동"></div><p id="bzText"></p></div>
   <div class="row"><button id="bTut" class="sub" hidden>조작 연습</button> <button id="bSound2" class="sub"><span>소리 끄기</span></button> <button id="bQuit" class="sub">처음으로</button></div></div></section>

@@ -22,7 +22,8 @@ export const ROOMS = {
 export const KINDS_OF_ROOM = Object.keys(ROOMS);
 // two doors after the first and second rooms; someone badly hurt always sees the shelter
 export function twoDoors(hurt) { const a = ['rest', 'danger', 'supply'].map(k => [Math.random() + (k === 'rest' && hurt ? 1 : 0), k]).sort((p, q) => q[0] - p[0]).slice(0, 2).map(p => p[1]); return Math.random() < .5 ? a : a.reverse(); }
-export const wavesFor = (ws, kind, tier) => kind === 'rest' ? ws.slice(0, 1) : kind === 'danger' ? [...ws, tier ? 'A C' : 'A b1'] : ws;
+// `lord`: the letter of the big one who comes with the last wave on the hardest level
+export const wavesFor = (ws, kind, tier, lord) => kind === 'rest' ? ws.slice(0, 1) : kind === 'danger' ? [...ws, tier ? 'A C' : 'A b1'] : lord ? ws.map((w, i) => i === ws.length - 1 ? w + ' ' + lord : w) : ws;
 // the workshop: bought with parts, kept for good
 export const SHOP = [
   { id: 'hp', name: '몸체 보강', unit: '시작 체력 +8', max: 5, icon: 'armor' },
@@ -32,4 +33,4 @@ export const SHOP = [
   { id: 'luck', name: '보급 계약', unit: '장비 다시 뽑기 +1', max: 3, icon: 'bolt' },
 ];
 export const price = n => [25, 50, 90, 140, 200][n];
-export const LOOT = [.7, 1, 1.4, 1.8];
+export const LOOT = [.7, 1, 1.4, 1.8, 2.5];

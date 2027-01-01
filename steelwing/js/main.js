@@ -14,6 +14,7 @@ import { TRICKS, ROOMS, KINDS_OF_ROOM, twoDoors, wavesFor, SHOP, price, LOOT } f
 import { Coop, nick, DUEL_OFF } from './coop.js';
 import { lobby } from './net.js';
 import { unleash } from './specials.js';
+import { shelf, clean, newKey, CAP } from './saves.js';
 import { LEVELS, BUZZ, canBuzz, setBuzz, buzz } from './options.js';
 import { Post } from './post.js';
 import { Weather } from './weather.js';
@@ -30,7 +31,7 @@ if (store.get('ver', 0) < 4) { const b = store.get('book', null), t = store.get(
 const clock = s => `${s / 60 | 0}분 ${String(s % 60 | 0).padStart(2, '0')}초`;
 
 const G = {
-  lvI: clamp(store.get('level', 1) | 0, 0, 3), low: 1, buzz, kind: 'fight', doors: null, trick: null, tut: null, loot: 0, got: 0, rolls: 0, perks: store.get('perks', {}), perk(k) { return this.coop?.duel || this.tut ? 0 : clamp(this.perks[k] | 0, 0, 5); }, get deep() { return this.tier * .62; }, get lv() { return LEVELS[this.coop?.duel ? 1 : this.lvI]; },
+  sid: '', nm: '', lvI: clamp(store.get('level', 1) | 0, 0, LEVELS.length - 1), low: 1, buzz, kind: 'fight', doors: null, trick: null, tut: null, loot: 0, got: 0, rolls: 0, perks: store.get('perks', {}), perk(k) { return this.coop?.duel || this.tut ? 0 : clamp(this.perks[k] | 0, 0, 5); }, get deep() { return this.tier * .62; }, get lv() { return LEVELS[this.coop?.duel ? 1 : this.lvI]; },
   state: 'load', cut: null, input: { x: 0, y: 0, hold: false }, enemies: [], shots: [], kits: [], later: [], allies: [], coop: null, eid: 0, scale: 1, tier: 0, tex: {}, t: 0, runT: 0, kills: 0, stopT: 0, shakeA: 0, roomI: 0, wave: 0, waveT: 0, pools: [], hits: 0, hitT: 0, kickA: 0,
   nearest(p, r) { let b = null, bd = r; for (const e of this.enemies) { if (e.st === 'die' || e.st === 'sleep' || e.st === 'rise') continue; const d = hypot(e.pos.x - p.x, e.pos.z - p.z) - e.rad; if (d < bd) { bd = d; b = e; } } return b; },
   stop(t) { if (!this.coop) this.stopT = max(this.stopT, t); }, shake(a) { if (!calm) this.shakeA = max(this.shakeA, a); },
@@ -140,7 +141,7 @@ function enter(i) {
 }
 let snapCam = true;
 function title() {
-  if (G.coop) { G.coop.leave(); G.coop = null; shownRooms(null); } G.menu = false; bank(); G.tut = null; tutUI(); G.state = 'title'; G.tier = 0; G.lvI = clamp(store.get('level', 1) | 0, 0, 3); showcase(null); enter(0); pickHero(0); show('title'); setMood('calm');
+  if (G.coop) { G.coop.leave(); G.coop = null; shownRooms(null); } G.menu = false; bank(); G.tut = null; tutUI(); G.state = 'title'; G.tier = 0; G.lvI = clamp(store.get('level', 1) | 0, 0, LEVELS.length - 1); showcase(null); enter(0); pickHero(0); show('title'); setMood('calm');
   recordUI(); contUI();
 }
 // ---- heroes and their unlocks
@@ -168,40 +169,63 @@ function openBook(k = bookKind) {
   const on = box.querySelector('[aria-pressed=true]'); if (on && (on.offsetTop < box.scrollTop || on.offsetTop + on.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = on.offsetTop - box.clientHeight / 2 + 22;
   $('#bookName').textContent = seen[k] ? KINDS[k].name : '미확인'; $('#bookText').textContent = !there ? '불러오는 중입니다.' : seen[k] ? KINDS[k].text : '한 번 쓰러뜨리면 모습과 설명이 열립니다.'; $('#bookN').textContent = seen[k] ? `쓰러뜨린 수 ${seen[k]}` : '';
 }
-// ---- runs in progress: one for playing alone, one for playing with friends. Each is kept at every room door, with a copy
-// from the start of the stage (`cp`) to go back to after a defeat.
-const slotKey = () => G.coop ? 'crew' : 'run';
+// ---- runs in progress (saves.js). Each is kept at every room door, with a copy from the start of the stage (`cp`) to go
+// back to after a defeat.
+function current(r) { if (!HEROES[r.id] || !Array.isArray(r.mods)) return false; if (r.v < 3 || !r.v) { r.room = [0, 1, 2, 2, 3][r.room]; r.v = 3; } if (r.v === 3) for (const q of [r, r.cp]) if (q) { q.v = 4; q.tier = moved(q.tier); } return r.room >= 0 && r.room <= LAST && r.tier >= 0; }
+const runs = shelf(store, current), slotKey = () => G.coop ? 'crew' : 'run', slotId = () => G.coop ? G.coop.sid : G.sid, runName = () => (G.coop ? G.coop.nm : G.nm) || '';
+const saved = (k = slotKey()) => runs.get(k, slotId()); // the run being played
 function save(room, pick) {
-  const h = G.hero, k = slotKey(), sid = G.coop?.sid, old = store.get(k, null), r = { v: 4, sid, lo: G.low, id: h.id, kd: room > 0 && room < LAST && !pick ? G.kind : 'fight', lvl: h.lvl, ph: G.perk('hp'), rr: G.rolls, got: G.got, mods: [...h.mods], hp: h.hp, maxHp: h.maxHp, boost: h.boost, gauge: h.gauge, room, pick, tier: pick ? G.tier + 1 : G.tier, runT: G.runT, kills: G.kills, with: G.coop ? G.coop.allies.map(a => a.name) : undefined };
-  r.cp = room === 0 ? { ...r, hp: h.maxHp } : old && old.sid === sid && old.tier === r.tier ? old.cp : undefined; store.set(k, r);
+  const h = G.hero, k = slotKey(), key = slotId(), old = runs.get(k, key), r = { v: 4, key, sid: G.coop?.sid, name: runName(), lv: G.lvI, lo: G.low, id: h.id, kd: room > 0 && room < LAST && !pick ? G.kind : 'fight', lvl: h.lvl, ph: G.perk('hp'), rr: G.rolls, got: G.got, mods: [...h.mods], hp: h.hp, maxHp: h.maxHp, boost: h.boost, gauge: h.gauge, room, pick, tier: pick ? G.tier + 1 : G.tier, runT: G.runT, kills: G.kills, with: G.coop ? G.coop.allies.map(a => a.name) : undefined };
+  r.cp = room === 0 ? { ...r, hp: h.maxHp } : old && old.tier === r.tier ? old.cp : undefined; runs.put(k, r);
 }
-function rewind() { const k = slotKey(), r = store.get(k, null), c = r?.cp; store.set(k, c && c.tier > 0 && (!G.coop || r.sid === G.coop.sid) ? { ...c, cp: c } : null); }
-function saved(k = 'run') { const r = store.get(k, null); if (!r || !HEROES[r.id] || !Array.isArray(r.mods)) return null; if (r.v < 3 || !r.v) { r.room = [0, 1, 2, 2, 3][r.room]; r.v = 3; } if (r.v === 3) { for (const q of [r, r.cp]) if (q) { q.v = 4; q.tier = moved(q.tier); } store.set(k, r); } return r.room >= 0 && r.room <= LAST && r.tier >= 0 ? r : null; }
-const canLoad = r => !!r && G.ready && charReady(r.id) && (r.room < LAST || charReady(stageOf(r.tier).boss)), where = r => `${r.tier + 1}단계 ${stageOf(r.tier).name} ${r.room + 1}번째 방`;
+// beaten: back to the start of the stage. A nameless run that never left the first stage is over.
+function rewind() { if (G.coop?.duel || G.tut) return; const k = slotKey(), r = saved(k), c = r?.cp; if (c && (c.tier > 0 || r.name)) runs.put(k, { ...c, key: r.key, name: r.name, cp: c }); else if (r) runs.del(k, r.key); }
+const canLoad = r => !!r && G.ready && charReady(r.id) && (r.room < LAST || charReady(stageOf(r.tier).boss)), where = r => `${r.tier + 1}단계 ${stageOf(r.tier).name} ${r.room + 1}번째 방`, called = r => r.name || '이름 없는 세이브';
 function contUI() {
-  const r = saved(), id = IDS[heroI], b = $('#bStart'); b.disabled = r ? !canLoad(r) && !(owned.has(id) && charReady(id)) : !owned.has(id) || !charReady(id); b.textContent = r || owned.has(id) ? '출격' : '잠김'; if (r) $('#record').textContent = `혼자 하던 판: ${where(r)}`;
+  const all = runs.all('run'), id = IDS[heroI], b = $('#bStart'), own = owned.has(id) && charReady(id); b.disabled = !own && !all.some(canLoad); b.textContent = all.length || owned.has(id) ? '출격' : '잠김'; if (all.length) $('#record').textContent = `${all[0].name || '하던 판'}: ${where(all[0])}${all.length > 1 ? `, 세이브 ${all.length}개` : ''}`;
   if (!$('#slot').hidden) slotUI();
 }
-// Go on from the save, or start over? Asked only when there is a save.
-let slotFor = null; function openSlot(k) { slotFor = k; slotUI(); show('slot'); }
+// Which run to go on with, or a new one? Asked only when there are saves.
+let slotFor = null, slotSeen = ''; function openSlot(k) { slotFor = k; slotSeen = ''; $('#newName').value = ''; slotUI(); show('slot'); }
+// how many of a party's friends are in the room now: their phones say which parties they have been in
+function crewHere(r) { const c = G.coop, adm = c ? c.admit() : [], fr = c ? c.s.friends().filter(f => adm.includes(f.peer)) : [], n = fr.filter(f => Array.isArray(f.d.i?.v) && f.d.i.v.includes(r.key)).length, of = r.with?.length || 0; return { n, of, all: n > 0 && n >= of && n === fr.length }; }
 function slotUI() {
-  const solo = slotFor === 'run', r = saved(slotFor), h = G.hero, own = owned.has(solo ? IDS[heroI] : h.id) && charReady(solo ? IDS[heroI] : h.id); if (!r) return slotBack(); $('#slotHead').textContent = solo ? '혼자 하기' : '파티 시작'; $('#bCont').disabled = !canLoad(r); $('#bCont small').textContent = `${where(r)}, ${HEROES[r.id].name}, 장비 ${r.mods.length}개`; $('#bFresh').disabled = !own;
-  $('#bFresh small').textContent = own ? `1단계, ${solo ? HEROES[IDS[heroI]].name : h.K.name}, 장비 없음` : '잠긴 기체로는 시작할 수 없습니다'; $('#slotNote').textContent = solo ? '처음부터 시작하면 지금 저장은 지워집니다. 친구와 하던 저장은 그대로입니다.' : `${r.with?.length ? r.with.join(', ') + ' 님과 하던 판입니다. ' : ''}새로 온 친구는 비슷한 수의 장비를 받고 시작합니다. 처음부터 시작하면 이 파티 저장은 지워집니다.`;
+  const solo = slotFor === 'run', h = G.hero, id = solo ? IDS[heroI] : h.id, own = owned.has(id) && charReady(id), list = runs.all(slotFor).map(r => ({ r, c: solo ? null : crewHere(r), ok: canLoad(r) })); if (!solo) list.sort((p, q) => q.c.all - p.c.all || q.c.n - p.c.n);
+  const key = JSON.stringify([list.map(q => [q.r.key, q.r.name, q.r.t, q.c, q.ok]), own, id]); if (key === slotSeen) return; slotSeen = key; $('#slotHead').textContent = solo ? '혼자 하기' : '파티 시작'; const box = $('#slotList'); box.textContent = '';
+  for (const { r, c, ok } of list) {
+    const row = document.createElement('div'), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('small'), d = document.createElement('button'); row.className = 'save' + (c?.all ? ' here' : ''); b.className = 'load'; d.className = 'del'; b.type = d.type = 'button'; b.disabled = !ok; n.textContent = called(r); const lines = [where(r), `${LEVELS[r.lv]?.name || '보통'}, ${HEROES[r.id].name}, 장비 ${r.mods.length}개`, `${day(r.t)} 저장`]; if (c) lines.push(c.all ? `모두 모였습니다: ${r.with.join(', ')}` : r.with?.length ? `함께한 친구: ${r.with.join(', ')} (${c.n}/${c.of}명 모임)` : '함께한 친구 기록 없음');
+    for (const l of lines) { const e = document.createElement('span'); e.textContent = l; t.append(e); } b.append(n, t); b.onclick = () => slotGo(r.key); d.textContent = '지우기'; d.setAttribute('aria-label', `${called(r)} 지우기`); d.onclick = () => { if (d.dataset.sure) { runs.del(slotFor, r.key); slotUI(); if (G.state === 'title') { recordUI(); contUI(); } return; } d.dataset.sure = 1; d.textContent = '정말?'; setTimeout(() => { delete d.dataset.sure; d.textContent = '지우기'; }, 3000); }; row.append(b, d); box.append(row);
+  }
+  box.hidden = !list.length; $('#bFresh').disabled = !own; $('#slotNote').textContent = !own ? '잠긴 기체로는 새로 시작할 수 없습니다.' : solo ? `새로 시작하면 ${HEROES[id].name}(으)로 1단계부터 합니다. 다른 세이브는 그대로 남습니다.` : '세이브를 누르면 이어 하고, 처음 온 친구는 비슷한 수의 장비를 받습니다. 새로 시작해도 다른 세이브는 남습니다.';
 }
+const day = t => { const d = new Date(t || 0); return t ? `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : ''; };
 function slotBack() { show(G.state === 'party' ? 'party' : 'title'); }
-function slotGo(load) { if (slotFor === 'run') { if (load) resume(); else { show(null); begin(); } return; } const r = load && saved('crew'); if (!roomReady()) { slotBack(); return; } shownRooms(null); startAudio(); sfx('pick'); if (r) G.coop.load(r); else G.coop.start(0); }
-function launch() { if (saved()) openSlot('run'); else if (!store.get('tut', 0) && !store.get('wins', 0)) { show(null); practice(begin); } else begin(); }
+const taken = (k, name, key) => runs.all(k).some(r => r.name === name && r.key !== key);
+function slotGo(key) { // without a key: a new run
+  const r = key ? runs.get(slotFor, key) : null, nm = key ? '' : clean($('#newName').value); if (key && !canLoad(r)) return; if (nm && taken(slotFor, nm)) { $('#slotNote').textContent = `'${nm}' 세이브가 이미 있습니다. 다른 이름을 써 주세요.`; return; }
+  if (slotFor === 'run') { if (r) resume(r); else { show(null); begin(nm); } return; } if (!roomReady()) { slotBack(); return; } shownRooms(null); startAudio(); sfx('pick'); if (r) { G.lvI = LEVELS[r.lv] ? r.lv : G.lvI; G.coop.load(r); } else G.coop.start(0, false, nm);
+}
+// Giving the run a name, from the menu or after a stage. In a party the host names it for everyone.
+function saveUI(at) {
+  const e = $('#saveRow'), c = G.coop, r = G.tut || c?.duel || G.state === 'title' ? null : saved(), box = $(at + ' .panel'); e.hidden = !r; if (!r) return; box.insertBefore(e, at === '#pause' ? $('#lvRow') : $('#end .btns')); const guest = !!c && !c.host; $('#saveLine').hidden = guest; $('#saveName').value = r.name || '';
+  $('#saveText').textContent = guest ? r.name ? `방장이 '${r.name}'(으)로 저장했습니다.` : '방장이 세이브 이름을 정합니다.' : r.name ? '' : '이름을 쓰고 저장하면 나중에 골라서 이어 할 수 있습니다.';
+}
+function saveAs() {
+  const r = saved(), n = clean($('#saveName').value), k = slotKey(), say = t => { $('#saveText').textContent = t; }; if (!r || (G.coop && !G.coop.host)) return; if (!n) return say('세이브 이름을 먼저 써 주세요.'); if (taken(k, n, r.key)) return say(`'${n}' 세이브가 이미 있습니다. 다른 이름을 써 주세요.`); if (!r.name && runs.all(k).filter(q => q.name).length >= CAP) return say(`세이브는 ${CAP}개까지입니다. 시작 화면에서 안 쓰는 것을 지워 주세요.`);
+  if (G.coop) G.coop.nm = n; else G.nm = n; runs.put(k, { ...r, name: n }); $('#saveName').value = n; $('#saveName').blur(); sfx('pick'); say(`'${n}'(으)로 저장했습니다. ${G.state === 'ended' ? '이제 꺼도 됩니다.' : '꺼도 이 방 처음부터 이어집니다.'}`);
+}
+function launch() { if (runs.all('run').length) openSlot('run'); else if (!store.get('tut', 0) && !store.get('wins', 0)) { show(null); practice(() => begin()); } else begin(); }
 // put a saved kit on; `n` is how many pieces everyone should have, for friends whose own save is missing or older
 function wearKit(r, n = 0) {
   if (r) setHero(r.id); const h = G.hero; h.reset(); if (r) { h.mods = new Set(r.mods.filter(byId)); h.lvl = {}; for (const m of h.mods) h.lvl[m] = clamp(r.lvl?.[m] | 0, 1, TOP); const add = 8 * max(0, G.perk('hp') - (r.ph | 0)); Object.assign(h, { hp: max(1, r.hp + add), maxHp: r.maxHp + add, boost: r.boost, gauge: r.gauge }); }
   while (h.pieces < n) { const left = UPGRADES.filter(u => h.rank(u.id) < TOP); if (!left.length) { h.boost++; continue; } const u = left[random() * left.length | 0]; h.lvl[u.id] = h.rank(u.id) + 1; h.mods.add(u.id); if (u.id === 'armor') { h.maxHp += 40; h.hp += 40; } }
   h.charges = h.maxCharges; h.looks(); h.c.mat.color.set(0xffffff); h.c.u.uGlow.value = 1; h.sword.visible = h.core.visible = true; Object.assign(G, { fresh: [], kills: r?.kills || 0, runT: r?.runT || 0, offered: new Set(h.mods), kind: ROOMS[r?.kd] ? r.kd : 'fight', rolls: r ? r.rr | 0 : G.perk('luck'), got: r?.got | 0, loot: 0, low: min(r?.lo ?? 1, G.lvI) }); modsUI();
 }
-function resume() {
-  const r = saved(); if (!canLoad(r)) return; startAudio(); sfx('pick'); G.tier = r.tier; G.tut = null; wearKit(r); enter(r.room); $('#fade').classList.remove('on');
+function resume(r = saved('run') || runs.all('run')[0]) {
+  if (!canLoad(r)) return; G.sid = r.key; G.nm = r.name; if (G.state === 'title' && LEVELS[r.lv]) G.lvI = r.lv; startAudio(); sfx('pick'); G.tier = r.tier; G.tut = null; wearKit(r); enter(r.room); $('#fade').classList.remove('on');
   if (r.pick) offer(`${r.tier + 1}단계 ${stageOf(r.tier).name}에 가져갈 장비를 고르세요`, () => roomIn()); else roomIn();
 }
-function begin() { if (!owned.has(G.hero.id)) return; G.tut = null; tutUI(); fresh(); G.tier = 0; startAudio(); sfx('pick'); G.fresh = []; G.hero.reset(); G.hero.looks(); G.kills = 0; G.runT = 0; G.low = G.lvI; G.offered = new Set(); enter(0); offer('출격 전에 장비를 하나 고르세요', () => roomIn()); }
+function begin(nm = '') { if (!owned.has(G.hero.id)) return; G.sid = newKey(); G.nm = nm; G.tut = null; tutUI(); fresh(); G.tier = 0; startAudio(); sfx('pick'); G.fresh = []; G.hero.reset(); G.hero.looks(); G.kills = 0; G.runT = 0; G.low = G.lvI; G.offered = new Set(); enter(0); offer('출격 전에 장비를 하나 고르세요', () => roomIn()); }
 function roomIn() { G.state = 'play'; show(null); if (!G.coop?.duel) save(G.roomI, false); if (G.coop?.duel) { $('#boss strong').textContent = G.coop.allies[0]?.name || '친구'; setMood('boss'); G.cut = { kind: 'duel', t: 0, T: 2.4, end() { G.toast('시작', '', 900); sfx('gate'); } }; G.toast(G.room.name, '먼저 두 판을 이기면 승리', 2000); return; } if (!G.boss) G.toast(G.room.name, `${G.tier + 1}단계, ${G.roomI + 1}번째 방, ${ROOMS[G.kind].name || G.lv.name}`); if (G.roomI === 0 && G.trick) { const T = G.trick; setTimeout(() => { if (G.trick === T && G.state === 'play' && G.roomI === 0) G.toast(T.name + ' 부하들', T.text, 3400); }, 2500); } setMood(G.boss ? 'boss' : 'fight'); if (G.boss) bossIntro(); }
 function bossIntro() { $('#card strong').textContent = G.boss.name; $('#card span').textContent = G.boss.title || '둥지의 주인'; $('#boss strong').textContent = G.boss.name; G.cut = { kind: 'boss', t: 0, T: 3.6, end() { if (!G.boss.net) G.boss.wake(); $('#card').classList.remove('on'); } }; $('#toast').classList.remove('on'); $('#card').classList.add('on'); setTimeout(() => { sfx('roar'); G.shake(.8); }, 700); }
 // Who waits in each room is written in maps.js. Spawn points are random, away from the hero.
@@ -255,11 +279,11 @@ function arrive() { if (G.kind !== 'rest') return; const h = G.hero; if (h.dead)
 function nextRoom() { G.state = 'fade'; $('#fade').classList.add('on'); G.fadeT = .45; }
 function finish() {
   bank();   const w = G.result; if (G.coop) { if (w && !G.coop.duel) { store.set('wins', store.get('wins', 0) + 1); G.hero.hp = G.hero.maxHp; save(0, true); } } else if (w) { const key = bestKey(G.low), b = store.get(key, 0); store.set('wins', store.get('wins', 0) + 1); if (!G.tier && (!b || G.runT < b)) store.set(key, G.runT); G.hero.hp = G.hero.maxHp; save(0, true); store.set('tier', max(store.get('tier', 0), G.tier + 1)); }
-  const go = $('#bNextLap'), again = $('#bAgain'), r0 = G.coop?.duel ? null : saved(slotKey()), on = w || !!r0; go.hidden = !on; go.textContent = w ? `${G.tier + 2}단계로 이어하기` : `${G.tier + 1}단계 처음부터 다시`; again.className = on ? 'sub' : 'main'; again.textContent = '1단계부터 새로'; go.toggleAttribute('data-first', on); again.toggleAttribute('data-first', !on);
+  const go = $('#bNextLap'), again = $('#bAgain'), r0 = G.coop?.duel ? null : saved(), on = w || !!r0; go.hidden = !on; go.textContent = w ? `${G.tier + 2}단계로 이어하기` : `${G.tier + 1}단계 처음부터 다시`; again.className = on ? 'sub' : 'main'; again.textContent = '1단계부터 새로'; go.toggleAttribute('data-first', on); again.toggleAttribute('data-first', !on);
   const nx = stageOf(G.tier + 1); $('#endHead').textContent = w ? KINDS[G.stage.boss].name + ' 격파' : '기체가 멈췄습니다'; $('#endText').textContent = (w ? `장비를 그대로 갖고 다음 단계로 갑니다. 다음은 ${nx.name}, 보스는 ${KINDS[nx.boss].name}입니다.` : G.boss && !G.boss.gone ? `${G.boss.name}의 체력이 ${Math.ceil(G.boss.hp / G.boss.maxHp * 100)}% 남았습니다.` : `${G.roomI + 1}번째 방, ${G.room.name}에서 쓰러졌습니다.`) + (G.fresh.length ? ` 새로 해금: ${G.fresh.join(', ')}` : '');
-  $('#endStats').innerHTML = ''; for (const [k, v] of G.coop?.duel ? G.coop.stats() : [['단계', `${G.tier + 1}단계, ${G.lv.name}`], ['시간', clock(G.runT)], ['처치', G.kills + '마리'], ['기체', G.hero.K.name], ['장비', [...G.hero.mods].map(m => byId(m).name + (G.hero.rank(m) > 1 ? ' ' + G.hero.rank(m) : '')).join(', ') || '없음'], ['부품', `이번 판 +${G.got}, 모두 ${store.get('parts', 0)}개`]]) { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; d.append(a, b); $('#endStats').append(d); } $('#bHome').textContent = '처음으로'; again.hidden = false; if (G.coop) coopEnd(w, go, again); show('end');
+  $('#endStats').innerHTML = ''; for (const [k, v] of G.coop?.duel ? G.coop.stats() : [['단계', `${G.tier + 1}단계, ${G.lv.name}`], ['시간', clock(G.runT)], ['처치', G.kills + '마리'], ['기체', G.hero.K.name], ['장비', [...G.hero.mods].map(m => byId(m).name + (G.hero.rank(m) > 1 ? ' ' + G.hero.rank(m) : '')).join(', ') || '없음'], ['부품', `이번 판 +${G.got}, 모두 ${store.get('parts', 0)}개`]]) { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; d.append(a, b); $('#endStats').append(d); } $('#bHome').textContent = '처음으로'; again.hidden = false; if (G.coop) coopEnd(w, go, again); saveUI('#end'); show('end');
 }
-function pause(p) { if (G.state === 'title') { show('title'); return; } const ui = () => { $('#bResume').textContent = '계속하기'; $('#bQuit').hidden = false; $('#bTut').hidden = true; segUI(); }; if (p) ui(); if (G.coop) { if (G.state !== 'play' && p) return; G.menu = p; $('#pause h2').textContent = '메뉴'; $('#bQuit').textContent = '방 나가기'; show(p ? 'pause' : G.state === 'pick' ? 'pick' : null); if (p) releaseAll(); return; } if (p && G.state === 'play') { G.state = 'pause'; $('#pause h2').textContent = '일시정지'; $('#bQuit').textContent = '처음으로'; show('pause'); pauseAudio(true); releaseAll(); } else if (!p && G.state === 'pause') { G.state = 'play'; show(null); pauseAudio(false); } }
+function pause(p) { if (G.state === 'title') { show('title'); return; } const ui = () => { $('#bResume').textContent = '계속하기'; $('#bQuit').hidden = false; $('#bTut').hidden = true; segUI(); saveUI('#pause'); }; if (p) ui(); if (G.coop) { if (G.state !== 'play' && p) return; G.menu = p; $('#pause h2').textContent = '메뉴'; $('#bQuit').textContent = '방 나가기'; show(p ? 'pause' : G.state === 'pick' ? 'pick' : null); if (p) releaseAll(); return; } if (p && G.state === 'play') { G.state = 'pause'; $('#pause h2').textContent = '일시정지'; $('#bQuit').textContent = '처음으로'; show('pause'); pauseAudio(true); releaseAll(); } else if (!p && G.state === 'pause') { G.state = 'play'; show(null); pauseAudio(false); } }
 
 // ---------------------------------------------------------------- workshop
 function bank() { const n = Math.round(G.loot); G.loot = 0; if (n > 0) { G.got += n; store.set('parts', store.get('parts', 0) + n); } return n; }
@@ -290,7 +314,7 @@ function tutUI() { const u = G.tut, L = u && LESSON[u.i]; $('#tut').hidden = !L;
 // ---------------------------------------------------------------- friends
 // The lobby is everyone who has this page open; a waiting group is announced in its host's presence.
 let lob = { room: undefined, mine: null, msg: '' }, uiT = 0, uiKey = '';
-const COOP = { fresh, inDoor, arrive, enter, offer, roomIn, openGate, cleared, nextRoom, fade() { const f = $('#fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; f.classList.remove('on'); }, leave(msg) { title(); openParty(msg); }, lobby(msg) { G.tier = 0; G.menu = false; G.cut = null; enter(0); setMood('calm'); $('#fade').classList.remove('on'); openParty(msg); }, wearKit, crew: () => saved('crew'), hold() { G.state = 'wait'; show(null); } };
+const COOP = { fresh, inDoor, arrive, enter, offer, roomIn, openGate, cleared, nextRoom, fade() { const f = $('#fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; f.classList.remove('on'); }, leave(msg) { title(); openParty(msg); }, lobby(msg) { G.tier = 0; G.menu = false; G.cut = null; enter(0); setMood('calm'); $('#fade').classList.remove('on'); openParty(msg); }, wearKit, crew: id => runs.get('crew', id), sids: () => runs.all('crew').slice(0, 24).map(r => r.key), named(n) { const r = saved('crew'); if (!r || r.name === n) return; runs.put('crew', { ...r, name: n }); if (n) G.toast('저장했습니다', `방장이 정한 이름: ${n}`, 2600); if (G.menu) saveUI('#pause'); else if (G.state === 'ended') saveUI('#end'); }, hold() { G.state = 'wait'; show(null); } };
 const myName = () => nick(store.get('nick', '') || '파일럿');
 function openParty(msg = '') {
   G.state = 'party'; lob.msg = msg; uiKey = ''; show('party'); $('#nick').value = store.get('nick', ''); if (linked()) lob.room = LINK; if (lob.room === undefined) lobby().then(r => { lob.room = r; if (G.state === 'party') partyUI(); }); partyUI();
@@ -322,8 +346,8 @@ async function sendLink() {
 }
 function leaveRoom() { if (G.coop) { G.coop.leave(); G.coop = null; shownRooms(null); } partyUI(); }
 const roomReady = () => { const c = G.coop; return !!c?.host && c.size > 1 && G.all && !c.s.friends().some(f => !f.d.i?.r); };
-function startRoom() { if (!roomReady()) return; if (!G.coop.duel && saved('crew')) openSlot('crew'); else { shownRooms(null); startAudio(); sfx('pick'); G.coop.start(0); } }
-function partyTick(dt) { if ((uiT -= dt) > 0) return; uiT = .3; partyUI(); }
+function startRoom() { if (!roomReady()) return; if (!G.coop.duel && runs.all('crew').length) openSlot('crew'); else { shownRooms(null); startAudio(); sfx('pick'); G.coop.start(0); } }
+function partyTick(dt) { if ((uiT -= dt) > 0) return; uiT = .3; partyUI(); if (!$('#slot').hidden && slotFor === 'crew') slotUI(); }
 function partyUI() {
   if (G.state !== 'party') return; const c = G.coop, R = lob.room, box = $('#partyList'), rooms = c ? [] : openRooms(), full = c && c.size >= c.max; if (c?.host) { const v = full ? null : { c: c.code, m: c.mode, n: c.size, h: c.name }; if (JSON.stringify(v) !== JSON.stringify(lob.mine)) shownRooms(v); }
   const ppl = c ? [{ n: c.name, h: G.hero.id, me: 1, host: c.host, r: G.all }, ...c.s.friends().filter(f => c.host ? c.admit().includes(f.peer) : !c.party || c.party.includes(f.peer)).map(f => ({ n: nick(f.d.i?.n), h: f.d.i?.h, host: f.peer === c.s.hostPeer, r: f.d.i?.r, z: c.s.away(f) }))] : [];
@@ -344,7 +368,7 @@ function bindParty() {
   document.addEventListener('visibilitychange', () => { if (!G.coop) return; G.coop.sleep(document.hidden); pauseAudio(document.hidden); releaseAll(); awake(); }); $('#bHold').onclick = () => G.coop && title();
 }
 function coopEnd(w, go, again) {
-  const c = G.coop, d = c.duel; go.hidden = d || !c.host || !(w || saved('crew')); go.toggleAttribute('data-first', !go.hidden); again.hidden = !c.host; again.textContent = d ? '다시 대결' : '1단계부터 새로'; again.className = go.hidden ? 'main' : 'sub'; again.toggleAttribute('data-first', go.hidden); $('#bHome').textContent = '방 나가기';
+  const c = G.coop, d = c.duel; go.hidden = d || !c.host || !(w || saved()); go.toggleAttribute('data-first', !go.hidden); again.hidden = !c.host; again.textContent = d ? '다시 대결' : '1단계부터 새로'; again.className = go.hidden ? 'main' : 'sub'; again.toggleAttribute('data-first', go.hidden); $('#bHome').textContent = '방 나가기';
   const extra = (c.host ? '' : ' 방장이 고르면 이어집니다.') + (G.fresh.length ? ` 새로 해금: ${G.fresh.join(', ')}` : ''); if (d) { $('#endHead').textContent = w ? '대결 승리' : '대결 패배'; $('#endText').textContent = `${c.allies[0]?.name || '친구'} 님과의 대결이 끝났습니다.` + extra; $('#endText').textContent = $('#endText').textContent.trim(); } else { $('#endHead').textContent = w ? KINDS[G.stage.boss].name + ' 격파' : '모두 쓰러졌습니다'; $('#endText').textContent = (w ? `함께 ${G.tier + 1}단계를 마쳤습니다.` : `${G.roomI + 1}번째 방, ${G.room.name}까지 갔습니다.`) + extra; }
 }
 
@@ -359,12 +383,12 @@ function bindInput() {
   for (const n of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(n, e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }); document.addEventListener('touchmove', e => { if (!e.target.closest?.('.screen')) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', e => { const k = e.code; if (e.target.tagName === 'INPUT') return; if (k === 'Escape' || k === 'KeyP') { if (!$('#slot').hidden) { slotBack(); return; } if (G.state === 'title') { if ($('#title').hidden) show('title'); return; } if (G.state === 'party') { title(); return; } if (G.state === 'pause' || G.menu) pause(false); else pause(true); return; } if (k === 'KeyM' && !e.repeat) { mute(); return; } if (G.state === 'title' && !$('#title').hidden && /^Arrow(Left|Right)$/.test(k)) { pickHero(k === 'ArrowLeft' ? -1 : 1); return; } if (G.state === 'book' && k === 'Escape') { title(); return; } if (G.state === 'pick' && /^Digit[123]$/.test(k)) { $('#cards').children[+k[5] - 1]?.click(); return; } if (G.state !== 'play' && G.state !== 'equip') return; if (/Arrow|Space/.test(k)) e.preventDefault(); if (e.repeat) return; startAudio(); keys.add(k); if (G.cut) { G.cut.t = max(G.cut.t, G.cut.T - .25); return; } if (k === 'KeyJ') G.hero.attack(); if (k === 'Space' || k.startsWith('Shift')) G.hero.dash(); if (k === 'KeyK' || k === 'KeyE') G.hero.special(); });
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { releaseAll(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && !G.coop) pause(true); });
-  $('#bPause').onclick = () => pause(true); $('#bResume').onclick = () => pause(false); $('#bQuit').onclick = () => { pauseAudio(false); title(); }; $('#bStart').onclick = launch; $('#bCont').onclick = () => slotGo(true); $('#bFresh').onclick = () => slotGo(false); $('#bSlotBack').onclick = slotBack; $('#bPrev').onclick = () => { startAudio(); pickHero(-1); }; $('#bNext').onclick = () => { startAudio(); pickHero(1); }; $('#bBook').onclick = () => openBook(); $('#bBack').onclick = title; $('#bAgain').onclick = () => G.coop ? G.coop.start(0) : begin(); $('#bNextLap').onclick = () => G.coop ? G.result ? G.coop.start(G.tier + 1, true) : G.coop.load(saved('crew')) : resume(); bindParty(); $('#bHome').onclick = title; $('#bSound').onclick = mute; $('#bSound2').onclick = mute; muteUI(); $('#bSet').onclick = openSet; $('#bShop').onclick = openShop; $('#bShopBack').onclick = () => show('title'); $('#bTut').onclick = () => { startAudio(); show(null); practice(title); }; $('#bSkip').onclick = () => tutEnd(); $('#bRoll').onclick = () => reroll?.(); addEventListener('pagehide', bank); bindSegs();
+  $('#bPause').onclick = () => pause(true); $('#bResume').onclick = () => pause(false); $('#bQuit').onclick = () => { pauseAudio(false); title(); }; $('#bStart').onclick = launch; $('#newRow').onsubmit = e => { e.preventDefault(); slotGo(); }; $('#saveRow').onsubmit = e => { e.preventDefault(); saveAs(); }; $('#bSlotBack').onclick = slotBack; $('#bPrev').onclick = () => { startAudio(); pickHero(-1); }; $('#bNext').onclick = () => { startAudio(); pickHero(1); }; $('#bBook').onclick = () => openBook(); $('#bBack').onclick = title; $('#bAgain').onclick = () => G.coop ? G.coop.start(0) : begin(); $('#bNextLap').onclick = () => G.coop ? G.result ? G.coop.start(G.tier + 1, true) : G.coop.load(saved()) : resume(); bindParty(); $('#bHome').onclick = title; $('#bSound').onclick = mute; $('#bSound2').onclick = mute; muteUI(); $('#bSet').onclick = openSet; $('#bShop').onclick = openShop; $('#bShopBack').onclick = () => show('title'); $('#bTut').onclick = () => { startAudio(); show(null); practice(title); }; $('#bSkip').onclick = () => tutEnd(); $('#bRoll').onclick = () => reroll?.(); addEventListener('pagehide', bank); bindSegs();
 }
 let soundOn = store.get('sound', true); function mute() { soundOn = !soundOn; store.set('sound', soundOn); setSound(soundOn); muteUI(); } function muteUI() { setSound(soundOn); for (const id of ['#bSound', '#bSound2']) { $(id).setAttribute('aria-pressed', soundOn); $(id).querySelector('span').textContent = soundOn ? '소리 끄기' : '소리 켜기'; } }
 // Rows of choices: the same difficulty and buzz settings appear on the title, in the menu and in the party room.
 let buzzOn = clamp(store.get('buzz', 1) | 0, 0, 2);
-function openSet() { $('#pause h2').textContent = '설정'; $('#bResume').textContent = '완료'; $('#bQuit').hidden = true; $('#bTut').hidden = false; segUI(); show('pause'); }
+function openSet() { $('#pause h2').textContent = '설정'; $('#bResume').textContent = '완료'; $('#bQuit').hidden = true; $('#bTut').hidden = false; segUI(); $('#saveRow').hidden = true; show('pause'); }
 function setLevel(i) {
   if (G.coop && !G.coop.host) return; const k = LEVELS[i].hp / G.lv.hp; G.lvI = i; store.set('level', i); G.low = min(G.low, i); $('#how').textContent = `${LEVELS[i].name}: ${LEVELS[i].text}.`;
   if (G.state !== 'title' && !G.coop?.duel) for (const e of G.enemies) if (!e.foe && !e.net && e.st !== 'die') { e.maxHp = max(1, Math.round(e.maxHp * k)); e.hp = clamp(Math.round(e.hp * k), 1, e.maxHp); }
@@ -388,7 +412,7 @@ function sim(dt) {
   if (play && !G.cut) { G.runT += dt;
     if (G.tut) tutor(dt);
     else if (co && (co.duel || !co.host)) { if (h.pos.z < -G.room.D / 2 + .3) h.pos.z = -G.room.D / 2 + .3; }
-    else if (!G.boss && !G.cleared) { const ws = wavesFor(G.stage.waves[G.roomI], G.kind, G.tier); if (!G.enemies.length) { if (G.wave >= ws.length) cleared(); else { G.waveT -= dt; if (G.waveT <= 0) { spawnWave(ws[G.wave]); G.wave++; G.waveT = .7; } } } }
+    else if (!G.boss && !G.cleared) { const ws = wavesFor(G.stage.waves[G.roomI], G.kind, G.tier, G.lv.lord && G.tier + G.roomI > 0 && 'ABC'[(G.tier + G.roomI) % 3]); if (!G.enemies.length) { if (G.wave >= ws.length) cleared(); else { G.waveT -= dt; if (G.waveT <= 0) { spawnWave(ws[G.wave]); G.wave++; G.waveT = .7; } } } }
     else if (co && G.boss && G.boss.st !== 'die' && G.helped < 2 && G.boss.hp < G.boss.maxHp * [.75, .4][G.helped]) { G.helped++; const n = co.started; spawnWave(['a1', 'a2', 'a2 b1', 'a3 b1'][n - 1], true); G.tell('부하 등장', '보스가 부하를 불렀습니다', 1800); }
     else if (G.cleared && G.pickT > 0) { G.pickT -= dt; if (G.pickT <= 0) co ? co.cleared() : G.kind === 'rest' ? openGate() : offer(G.roomI === LAST - 1 ? '보스와 싸우기 전에 장비를 고르세요' : '다음 방에 가져갈 장비를 고르세요', openGate); }
     else if (co) { if (h.pos.z < -G.room.D / 2 + .3) h.pos.z = -G.room.D / 2 + .3; }

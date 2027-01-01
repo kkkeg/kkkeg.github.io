@@ -12,6 +12,8 @@ const ST = ['rise', 'move', 'wind', 'act', 'stun', 'vanish', 'rush', 'die', 'sle
 const RK = KINDS_OF_ROOM, r0 = w => num(w.r, 0, 4) | 0;
 const SHOT = { orb: { y: 1.15, r: .32, T: 3, soft: true }, eye: { y: .95, r: .34, T: 5, soft: true }, saw: { y: .8, r: .6, T: 4, bounce: 1 }, cres: { y: 1, r: .55, T: 3 }, ice: { y: 1, r: .36, T: 2.6, soft: true }, axe: { y: .9, r: .6, T: 3.4, bounce: 1 } }, CAP = 64; // added to the number of a captain
 const num = (v, a = -1e4, b = 1e4) => { v = +v; return v > a ? v < b ? v : b : a; }; // also turns NaN into a
+import { clean } from './saves.js';
+import { LEVELS } from './options.js';
 export const nick = s => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim().slice(0, 10) || '친구';
 export const DUEL_OFF = new Set(['bolt', 'blast', 'nano']), ARENA = [0, 1, 3, 2, 0];
 
@@ -64,9 +66,11 @@ export class Coop {
   strike(foe, n, from, big) { if (foe.dead || foe.inv > 0) return false; const h = this.G.hero; this.s.send(foe.peer, 'duel', n * (big === 'beam' ? 2.2 : .68), foe.pos.x, foe.pos.z, from.x, from.z, h.has('frost') || h.K.chill ? 1 : 0); this.G.fx.impact(foe.pos.x, 1.3, foe.pos.z, h.slashC, !!big); this.G.combo(); return true; }
   tick(dt) {
     const G = this.G, h = G.hero, s = this.s; if (this.vol.length) { for (let i = 0; i < this.vol.length; i += 70) this.cast('sh', this.vol.slice(i, i + 70)); this.vol.length = 0; }
-    s.state.i = { n: this.name, h: h.id, m: [...h.mods], k: this.k, r: G.all ? 1 : 0, o: this.host ? 1 : 0 };
+    s.state.i = { n: this.name, h: h.id, m: [...h.mods], k: this.k, r: G.all ? 1 : 0, o: this.host ? 1 : 0, v: this.sids };
+    if (this.ph !== 'lobby') this.sids = undefined; else if (!this.sids || (this.sidT -= dt) <= 0) { this.sidT = 3; this.sids = this.duel ? [] : this.X.sids(); } // the parties this phone has a save of
+    if (!this.duel && this.host && document.activeElement?.id === 'saveName') h.inv = max(h.inv, .4); // typing a name in the middle of a fight
     s.state.s = [h.pos.x * 100 | 0, h.pos.z * 100 | 0, atan2(sin(h.yaw), cos(h.yaw)) * 100 | 0, h.vel.x * 100 | 0, h.vel.z * 100 | 0, h.act, h.actN, Math.ceil(h.hp), h.maxHp, (h.dead ? 1 : 0) | (h.inv > 0 ? 2 : 0) | (h.guard <= 0 ? 4 : 0), h.downT / 2.5 * 100 | 0];
-    if (this.host) s.state.w = { u: this.run, p: this.ph, q: this.admit(), r: G.roomI, t: G.tier, d: G.lvI, k: RK.indexOf(G.kind), o: G.doors ? G.doors.map(q => RK.indexOf(q.k)) : [], n: this.pn, g: this.go, c: G.cleared ? 1 : 0, z: this.started || 1, y: this.keep ? 1 : 0, i: this.sid, l: this.kit || 0, j: this.skip ? 1 : 0, s: this.score, v: this.winner, e: this.ph === 'lobby' || this.duel ? [] : G.enemies.map(e => [e.id, KN.indexOf(e.kind) + (e.elite ? CAP : 0), e.pos.x * 100 | 0, e.pos.z * 100 | 0, atan2(sin(e.yaw), cos(e.yaw)) * 100 | 0, ST.indexOf(e.st), e.pack()]) };
+    if (this.host) s.state.w = { u: this.run, p: this.ph, q: this.admit(), r: G.roomI, t: G.tier, d: G.lvI, k: RK.indexOf(G.kind), o: G.doors ? G.doors.map(q => RK.indexOf(q.k)) : [], n: this.pn, g: this.go, c: G.cleared ? 1 : 0, z: this.started || 1, y: this.keep ? 1 : 0, i: this.sid, nm: this.nm, l: this.kit || 0, j: this.skip ? 1 : 0, s: this.score, v: this.winner, e: this.ph === 'lobby' || this.duel ? [] : G.enemies.map(e => [e.id, KN.indexOf(e.kind) + (e.elite ? CAP : 0), e.pos.x * 100 | 0, e.pos.z * 100 | 0, atan2(sin(e.yaw), cos(e.yaw)) * 100 | 0, ST.indexOf(e.st), e.pack()]) };
     if (s.state.z && !document.hidden) s.state.z = 0; s.tick(dt); if (s.closed) return; const fr = s.friends();
     if (!this.host) { const o = s.seen.get(s.hostPeer); this.hostGone = (this.hostGone || 0) + dt; if (o && fr.includes(o)) this.hostGone = 0; const w = o?.d?.w; if (w && Array.isArray(w.q)) { this.party = [s.hostPeer, ...w.q]; this.out = w.q.includes(s.me) ? 0 : (this.out || 0) + dt; if (this.out > 4 || (this.out && !this.run && w.u)) return this.X.leave(w.u ? '이미 시작한 방입니다' : '방이 가득 찼습니다'); } if (this.hostGone > (this.joined ? .5 : 6)) return this.X.leave(this.joined ? '방장이 방을 나갔습니다' : '방장과 연결하지 못했습니다'); if (o) this.joined = true; }
     if (this.ph !== 'lobby') {
@@ -85,12 +89,12 @@ export class Coop {
   }
   down() { }
   // ---- host
-  start(tier = 0, keep = false) {
-    this.started = this.size; this.party = [this.s.me, ...this.admit()]; if (!keep) this.score = {}; this.keep = keep; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.kit = 0; this.skip = false; if (!keep || !this.sid) this.sid = random().toString(36).slice(2, 8); this.fresh(tier, keep); this.stage(this.duel ? ARENA[0] : 0); this.ask();
+  start(tier = 0, keep = false, nm = '') {
+    if (!keep) this.nm = nm; this.started = this.size; this.party = [this.s.me, ...this.admit()]; if (!keep) this.score = {}; this.keep = keep; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.kit = 0; this.skip = false; if (!keep || !this.sid) this.sid = random().toString(36).slice(2, 8); this.fresh(tier, keep); this.stage(this.duel ? ARENA[0] : 0); this.ask();
   }
   // go on from the party's save: everyone puts their own kit back on
   load(r) {
-    if (!r) return; this.started = this.size; this.party = [this.s.me, ...this.admit()]; this.score = {}; this.keep = false; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.sid = r.sid; this.kit = max(1, r.mods.reduce((a, m) => a + (r.lvl?.[m] || 1), 0) + (+r.boost || 0)); this.skip = !r.pick; this.G.tier = r.tier; this.X.wearKit(r); this.stage(r.room); this.ask();
+    if (!r) return; this.nm = r.name || ''; this.started = this.size; this.party = [this.s.me, ...this.admit()]; this.score = {}; this.keep = false; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.sid = r.key; this.kit = max(1, r.mods.reduce((a, m) => a + (r.lvl?.[m] || 1), 0) + (+r.boost || 0)); this.skip = !r.pick; this.G.tier = r.tier; this.X.wearKit(r); this.stage(r.room); this.ask();
   }
   fresh(tier, keep) { const G = this.G, h = G.hero; G.tier = tier; G.fresh = []; if (!keep) { h.reset(); h.looks(); G.kills = 0; G.runT = 0; G.offered = new Set(); this.X.fresh(); } else { h.dead = false; h.hp = h.maxHp; } }
   stage(i) { // enter a room and take a place beside (or across from) the others
@@ -116,8 +120,9 @@ export class Coop {
   end(win) { const G = this.G; G.state = 'over'; G.result = win; G.endT = .6; sfx(win ? 'win' : 'lose'); }
   // ---- guests
   follow(w, dt) {
-    const G = this.G; if (w && typeof w === 'object') { G.lvI = num(w.d ?? 1, 0, 3) | 0; this.doors = Array.isArray(w.o) ? w.o.map(i => RK[i]).filter(Boolean).slice(0, 2) : []; if (r0(w) !== G.roomI || G.state !== 'play') G.kind = RK[w.k] || 'fight'; } if (!w || typeof w !== 'object') return; if (!w.u) { if (this.run) { Object.assign(this, { run: 0, pn: 0, k: 0, ph: 'lobby', want: undefined, rm: -1 }); this.X.lobby('방장이 다시 들어왔습니다. 시작을 누르면 이어집니다.'); } return; } const p = w.p, n = num(w.n, 0), r = clamp(num(w.r, 0, 4) | 0, 0, 4); this.started = num(w.z, 1, 4); this.score = w.s && typeof w.s === 'object' ? w.s : {};
-    if (w.u !== this.run) { if (!G.all) return; const first = !this.run; this.run = w.u; this.ph = 'pick'; this.rm = -1; this.keep = !!w.y; this.sid = String(w.i || '').slice(0, 8); const q = this.X.crew(), mine = q && q.sid === this.sid, kit = num(w.l, 0, 60), t = num(w.t, 0, 99) | 0; if (kit || (first && mine && !this.duel)) { G.tier = t; this.X.wearKit(mine ? q : null, kit); } else this.fresh(t, this.keep && !first); this.stage(r); this.rm = r; if (p === 'play') { this.k = this.want = n; this.X.hold(); } }
+    const G = this.G; if (w && typeof w === 'object') { G.lvI = num(w.d ?? 1, 0, LEVELS.length - 1) | 0; this.doors = Array.isArray(w.o) ? w.o.map(i => RK[i]).filter(Boolean).slice(0, 2) : []; if (r0(w) !== G.roomI || G.state !== 'play') G.kind = RK[w.k] || 'fight'; } if (!w || typeof w !== 'object') return; if (!w.u) { if (this.run) { Object.assign(this, { run: 0, pn: 0, k: 0, ph: 'lobby', want: undefined, rm: -1 }); this.X.lobby('방장이 다시 들어왔습니다. 시작을 누르면 이어집니다.'); } return; } const p = w.p, n = num(w.n, 0), r = clamp(num(w.r, 0, 4) | 0, 0, 4); this.started = num(w.z, 1, 4); this.score = w.s && typeof w.s === 'object' ? w.s : {};
+    if (w.u !== this.run) { if (!G.all) return; const first = !this.run; this.run = w.u; this.ph = 'pick'; this.rm = -1; this.keep = !!w.y; this.sid = String(w.i || '').slice(0, 8); this.nm = clean(w.nm); const q = this.X.crew(this.sid), mine = !!q, kit = num(w.l, 0, 60), t = num(w.t, 0, 99) | 0; if (kit || (first && mine && !this.duel)) { G.tier = t; this.X.wearKit(mine ? q : null, kit); } else this.fresh(t, this.keep && !first); this.stage(r); this.rm = r; if (p === 'play') { this.k = this.want = n; this.X.hold(); } }
+    if (!this.duel && clean(w.nm) !== this.nm) { this.nm = clean(w.nm); this.X.named(this.nm); }
     if (p === 'pick' && this.k < n && this.want !== n && (G.state === 'play' || G.state === 'over' || G.state === 'ended' || G.state === 'title' || this.want === undefined || G.state === 'party' || G.state === 'wait')) { if (this.duel ? this.pick0 : r !== G.roomI) this.stage(r); this.rm = r; this.pick0 = true; this.want = n; this.skip = !!w.j; this.ph = 'pick'; if (w.c && !this.duel && !G.cleared) this.X.cleared(); this.ask(); }
     if (p === 'play') { if (r !== this.rm && this.k < n && !this.duel && (G.state === 'play' || G.state === 'wait')) { this.rm = r; this.stage(r); G.kind = RK[w.k] || 'fight'; this.want = n; this.skip = !!w.j; this.ask(); } // was away while the others chose and went on
       else if (r !== this.rm && (G.state === 'play' || G.state === 'fade' || G.state === 'wait')) { this.rm = r; this.stage(r); G.kind = RK[w.k] || 'fight'; this.X.arrive(); this.X.fade(); this.X.roomIn(); } else if (G.state === 'wait') { this.ph = 'play'; if (w.g) this.X.openGate(); else this.X.roomIn(); } this.ph = 'play'; if (w.c && !G.cleared && G.state === 'play') this.X.cleared(); }

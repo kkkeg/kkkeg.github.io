@@ -5,6 +5,7 @@ export const LEVELS = [
   { name: '보통', text: '처음 설계한 그대로의 난이도입니다', hp: 1, dmg: 1, n: 1, pace: 1, mend: 40 },
   { name: '어려움', text: '적이 늘고, 더 아프고 잦게 공격합니다', hp: 1.2, dmg: 1.35, n: 1.3, pace: 1.2, mend: 30 },
   { name: '악몽', text: '적이 훨씬 많고, 몇 대만 맞아도 쓰러집니다', hp: 1.35, dmg: 1.55, n: 1.45, pace: 1.3, mend: 25 },
+  { name: '지옥', text: '두 번째 방부터 늘 대장이 나오고, 체력이 거의 차지 않습니다', hp: 1.55, dmg: 1.85, n: 1.6, pace: 1.45, mend: 12, lord: true },
 ];
 export const BUZZ = ['끔', '약하게', '강하게'];
 export const canBuzz = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && matchMedia('(pointer: coarse)').matches;

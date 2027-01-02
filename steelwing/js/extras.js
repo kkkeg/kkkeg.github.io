@@ -17,8 +17,8 @@ const { min, max } = Math, hex = c => '#' + c.toString(16).padStart(6, '0'), el 
 export function extras({ G, $, store, show, faceAt, wearKit, start, recolor, painted, tryOn }) {
   const shelf = shelfOf(store), fmt = n => Math.round(n).toLocaleString('ko-KR');
   // ---------------------------------------------------------------- goals
-  const queue = []; let busy = false; function next() { const q = queue.shift(), e = $('#feat'); if (!q) { busy = false; return; } busy = true; e.querySelector('strong').textContent = q[0]; e.querySelector('span').textContent = q[1]; e.hidden = false; void e.offsetWidth; e.classList.add('on'); sfx('win'); setTimeout(() => { e.classList.remove('on'); setTimeout(() => { e.hidden = true; next(); }, 350); }, 3400); }
-  const tellOf = (a, b) => { queue.push([a, b]); if (!busy) next(); };
+  const queue = []; let busy = false; function next() { if (G.fin || (G.boss?.st === 'die' && !G.boss.fin)) { busy = true; setTimeout(next, 400); return; } const q = queue.shift(), e = $('#feat'); if (!q) { busy = false; return; } busy = true; e.querySelector('strong').textContent = q[0]; e.querySelector('span').textContent = q[1]; e.hidden = false; void e.offsetWidth; e.classList.add('on'); sfx('win'); setTimeout(() => { e.classList.remove('on'); setTimeout(() => { e.hidden = true; next(); }, 350); }, 3400); }
+  const tellOf = (a, b) => { queue.push([a, b]); if (busy) return; if (G.boss && G.state === 'play') { busy = true; setTimeout(next, 600); } else next(); };
   const reach = quiet => { const a = shelf.check(store.get('book', {})); if (!a.length) return; if (quiet || a.length > 2) tellOf(`업적 ${a.length}개 달성`, '시작 화면의 업적에서 받은 것을 볼 수 있습니다'); else for (const f of a) tellOf(`업적 달성: ${f.name}`, `받은 것: ${prize(f.win)}`); store.set('feat!', 1); };
   const paints = store.get('paint', {}), paint = id => paints[id] === 4 ? shelf.woke(id) ? 4 : 0 : min(paints[id] | 0, shelf.bodies()), glow = () => shelf.glows().includes(store.get('glow', 0)) ? store.get('glow', 0) : 0;
   const dress = (id, i) => { paints[id] = i; store.set('paint', paints); };

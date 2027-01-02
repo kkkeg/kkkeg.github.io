@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { makeChar } from './chars.js';
 import { halo } from './world.js';
 import { sfx } from './sound.js';
+import { perish } from './finale.js';
 import { rot, turn, clamp, blade, ring, dressTree } from './actors.js';
 import { wear, held, tail } from './gear.js';
 import { makeMob, poseMob } from './mobs.js';
@@ -204,7 +205,7 @@ export class Rust {
   update(dt) {
     const { G, J, pos: p } = this, h = G.aim(this), u = this.c.u, t = this.t += dt, dx = h.pos.x - p.x, dz = h.pos.z - p.z, d = hypot(dx, dz) || 1, on = G.state === 'play' && !G.cut && !h.dead, k = min(1, dt * 9); this.flash = max(0, this.flash - dt * 7); u.uFlash.value = this.flash * .35; this.stT -= dt;
     const face = q => { this.yaw = turn(this.yaw, atan2(dx, dz), min(1, dt * q)); };
-    if (this.st === 'die') { const q = clamp(1 - this.stT / 2.6, 0, 1); u.uDis.value = max(0, q * 1.4 - .4); this.c.body.rotation.x = -q * .5; this.c.body.position.y = -q * .6; if (random() < .5) G.fx.burst(p.x + (random() - .5) * 2, 1 + random() * 2.5, p.z + (random() - .5) * 2, 4, { c: 0xffa04a, v: 6, s: .5 }); if (this.stT <= 0) { this.gone = true; this.remove(); } return; }
+    if (this.st === 'die') { perish(this, dt); return; }
     if (this.net) { const q = min(1, dt * 13); p.x += (this.nx - p.x) * q; p.z += (this.nz - p.z) * q; this.yaw = turn(this.yaw, this.nyaw, q); this.e += dt; if (this.st === 'charge' && this.e > this.w) { this.ram(); G.fx.spark(p.x, .2, p.z, { c: 0xffb060, v: 5, up: 3, s: .35 }); } }
     else if (on) {
       this.e += dt; const e = this.e;
@@ -220,7 +221,7 @@ export class Rust {
       if (this.st === 'walk' && d > 3) { p.x += dx / d * 2.3 * dt; p.z += dz / d * 2.3 * dt; }
     }
     const S = this.st, wu = this.e < this.w, arm = S === 'slam' || S === 'saws' ? wu ? 'up' : 'down' : S === 'charge' ? 'push' : 'idle', lean = S === 'rest' ? this.soft ? .5 : .1 : S === 'charge' ? .45 : .08, want = this.tired ? .5 : S === 'charge' || S === 'saws' ? 30 : 5, mv = S === 'walk' ? d > 3 ? 1 : 0 : S === 'charge' && !wu ? 2 : 0;
-    G.bound(p, this.rad); this.c.root.position.copy(p); this.c.root.rotation.y = this.yaw; this.phase += dt * 6 * mv; const s = sin(this.phase), c = cos(this.phase); legs(J, s, c, min(1, mv) * .8, k); this.c.body.position.y = abs(c) * .1 * min(1, mv) - (this.tired ? .15 : 0);
+    G.bound(p, this.rad); this.c.root.position.copy(p); this.c.root.rotation.y = this.yaw; { const o = this.phase / Math.PI | 0; this.phase += dt * 6 * mv; if (mv > .4 && (this.phase / Math.PI | 0) !== o) sfx('stepB', undefined, .6); } const s = sin(this.phase), c = cos(this.phase); legs(J, s, c, min(1, mv) * .8, k); this.c.body.position.y = abs(c) * .1 * min(1, mv) - (this.tired ? .15 : 0);
     rot(J.torso, lean + sin(t * 2) * .02, 0, this.tired ? sin(t * 8) * .05 : 0, k); rot(J.head, this.tired ? .3 : 0, clamp(atan2(sin(atan2(dx, dz) - this.yaw), cos(atan2(dx, dz) - this.yaw)), -.6, .6), 0, k); const P = { idle: [-.35, -.2], up: [-2.9, -2.5], down: [-.9, -.7], push: [-1.45, -.9] }[arm], q = arm === 'down' ? .5 : k; rot(J.armR, P[0], 0, -.12, q); rot(J.armL, P[1], 0, .12, q); rot(J.foreR, arm === 'idle' ? -.5 : -.1, 0, 0, k); rot(J.foreL, -.4, 0, 0, k);
     this.spin += (want - this.spin) * min(1, dt * 4); this.saw.children[0].rotation.z += this.spin * dt; if ((this.smoke -= dt) < 0) { this.smoke = this.rage ? .05 : .14; G.fx.spark(p.x + (random() - .5), 4, p.z + (random() - .5), { c: this.rage ? 0xff7a3a : 0x6a5a50, v: .5, up: 1.5, g: -1, s: .5, t: 1 }); }
   }

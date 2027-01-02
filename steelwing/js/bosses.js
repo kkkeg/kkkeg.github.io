@@ -4,6 +4,7 @@ import { makeChar } from './chars.js';
 import { KINDS, dress, legs } from './minions.js';
 import { rot, turn, clamp, ring } from './actors.js';
 import { flap } from './gear.js';
+import { perish } from './finale.js';
 import { sfx } from './sound.js';
 import { WILD, WAKE } from './wild.js';
 const { sin, cos, PI, min, max, abs, atan2, hypot, random } = Math;
@@ -99,7 +100,7 @@ export class Lord {
   sync(st, [hp, mh, e, f], x, z, yaw) { const p = this.pos; this.hp = hp; this.maxHp = mh; this.nx = x; this.nz = z; this.nyaw = yaw; this.soft = f & 2 ? 1 : 0; this.eyed = !!(f & 4); if (f & 8 && !this.dazz) this.G.fx.calm(); this.dazz = f & 8 ? 1 : 0; if (hypot(x - p.x, z - p.z) > 4.5) p.set(x, 0, z); if (st !== this.st) { this.st = st; this.e = e / 100; if (st === 'die') this.stT = 2.6; } else if (abs(this.e - e / 100) > .25) this.e = e / 100; if (f & 1 && !this.rage) { this.rage = true; this.c.u.uGlow.value = 2; } }
   update(dt) {
     const { G, J, pos: p, D } = this, h = G.aim(this), u = this.c.u, t = this.t += dt, dx = h.pos.x - p.x, dz = h.pos.z - p.z, d = hypot(dx, dz) || 1, on = G.state === 'play' && !G.cut, k = min(1, dt * 10); this.flash = max(0, this.flash - dt * 7); u.uFlash.value = this.flash * .4; this.stT -= dt; flap(this.c, t, this.rage ? 1.5 : 1);
-    if (this.st === 'die') { const q = clamp(1 - this.stT / 2.6, 0, 1); u.uDis.value = max(0, q * 1.35 - .35); this.c.body.rotation.x = -q * .5; this.c.body.position.y = this.lift * (1 - q) - q * .4; if (random() < .6) G.fx.burst(p.x + (random() - .5) * 2, .6 + random() * this.h * .8, p.z + (random() - .5) * 2, 4, { c: this.K.col, v: 7, s: .5 }); if (this.stT <= 0) { this.gone = true; this.remove(); } return; }
+    if (this.st === 'die') { perish(this, dt); return; }
     const M = MOVES[this.st]; let mv = 0;
     if (this.net) { const q = min(1, dt * 14), ox = p.x, oz = p.z; p.x += (this.nx - p.x) * q; p.z += (this.nz - p.z) * q; this.yaw = turn(this.yaw, this.nyaw, q); this.e += dt; if (this.st === 'walk') mv = min(1, hypot(p.x - ox, p.z - oz) / dt / 2); }
     else if (on && this.st !== 'sleep' && !h.dead) {
@@ -113,7 +114,7 @@ export class Lord {
     if (this.dazz && random() < dt * 40) { const a = random() * 6.28, r = .3 + random() * 1.6; G.fx.spark(p.x + sin(this.yaw) * .9 + cos(a) * r, this.h * .5 + sin(a) * r, p.z + cos(this.yaw) * .9, { c: random() < .5 ? 0x8fe8ff : 0xffd88a, v: 1.5, up: 3, g: -1, s: .45, t: .7 }); }
     const S = this.st, e = this.e, A = MOVES[S]; if (A && on) { A.look?.(this, e, dt); const r = A.hot?.(this, e), q = G.hero; if (r && !q.dead && hypot(q.pos.x - p.x, q.pos.z - p.z) < r) q.hurt(A.hit, p); if (r && (S === 'cut' || S === 'rush' || S === 'roll') && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = .05; G.fx.ghost(this.c, this.K.col); } }
     const gh = A?.ghost; u.uDis.value = gh && e < gh[1] + .25 ? e < gh[1] ? min(.98, e / gh[1] * 1.6) : max(0, .98 - (e - gh[1]) * 5) : 0; if (this.w) this.w.visible = u.uDis.value < .5; if (!this.net || mv) G.bound(p, this.rad);
-    const sp = A?.spin, spin = sp && e > sp[0] ? sp[1] ? min(1, (e - sp[0]) / sp[1]) * PI * 2 : e * 15 : 0; this.c.root.position.copy(p); this.c.root.rotation.y = this.yaw + spin; this.phase += dt * 8 * mv;
+    const sp = A?.spin, spin = sp && e > sp[0] ? sp[1] ? min(1, (e - sp[0]) / sp[1]) * PI * 2 : e * 15 : 0; this.c.root.position.copy(p); this.c.root.rotation.y = this.yaw + spin; { const o = this.phase / PI | 0; this.phase += dt * 8 * mv; if (!D.heavy && !D.fl && mv > .4 && (this.phase / PI | 0) !== o) { sfx('stepB', undefined, .55); G.fx.burst(p.x + cos(this.yaw) * (o % 2 ? .6 : -.6), .1, p.z - sin(this.yaw) * (o % 2 ? .6 : -.6), 3, { c: 0xa89a88, v: 2, up: 1, s: .4, t: .5 }); } }
     let y = 0; if (A?.air) { const q = (e % 1.25 - .2) / .8; y = q > 0 && q < 1 ? sin(q * PI) * 4.2 : 0; } const s = sin(this.phase), c = cos(this.phase), fl = this.kind === 'storm' || this.kind === 'mage' || !!D.fl;
     if (D.heavy) y += this.tread(dt, mv); else if (fl) { y += .3 + sin(t * 2.2) * .14; if (J.swirl) J.swirl.rotation.y -= dt * (A?.hot || A?.spin ? 17 : 6); } else { legs(J, s, c, mv * .9, k); y += abs(c) * .08 * mv; } if (this.tired) y -= fl ? .25 : .12; this.lift += (y - this.lift) * min(1, dt * 20); this.c.body.position.y = this.lift;
     const w = A && (A.arm !== 'claw' ? e < .55 || this.lift > .8 : e % (A.per || .62) < (A.per || .62) * .64), arm = A ? A.arm === 'wide' ? 'wide' : w ? A.arm : 'down' : 'idle', P = ARM[arm], q = arm === 'down' ? .5 : k, lean = this.tired ? .45 : S === 'cut' ? .45 : S === 'rush' || S === 'roll' ? .85 : A && !w ? .28 : A ? -.1 : .06 + mv * .1, look = clamp(atan2(sin(atan2(dx, dz) - this.yaw), cos(atan2(dx, dz) - this.yaw)), -.6, .6);

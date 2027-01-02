@@ -42,19 +42,19 @@ class Ally extends Hero {
     if (!Array.isArray(s)) return; const key = mods.join(); if (key !== this.key) { this.key = key; this.mods = new Set(mods); this.looks(); this.ringM.material.color.set(this.foe ? 0xff4a30 : 0x58e08a); }
     this.nx = num(s[0]) / 100; this.nz = num(s[1]) / 100; this.nyaw = num(s[2]) / 100; this.nvx = num(s[3], -2500, 2500) / 100; this.nvz = num(s[4], -2500, 2500) / 100; this.age = 0; this.hp = num(s[7], 0); this.maxHp = num(s[8], 1); const f = num(s[9], 0);
     const dead = !!(f & 1); if (dead && !this.dead) { this.deadT = 0; this.atk = this.spT = this.dashT = 0; sfx('kill'); } this.dead = dead; this.st = dead ? 'die' : 'move'; this.inv = f & 2 ? .3 : 0; this.guard = f & 4 ? 0 : 1; this.full = !!(f & 8) && !dead; this.help = num(s[10], 0, 100);
-    if (s[6] !== this.actN) { const first = this.actN < 0; this.actN = s[6]; const a = num(s[5], 0, 5); if (first || dead) return; if (a >= 1 && a <= 3) { this.atk = a; this.atkD = [0, .34, .32, .5][a] / this.tempo; this.atkT = .04; this.hitDone = false; } else if (a === 4) { this.atk = 0; this.dashT = .22; this.ghostT = 0; sfx('dash'); } else if (a === 5) { this.atk = 0; this.spT = 1.25; this.spDone = false; sfx('charge'); this.G.say(this.pos, this.K.sp, '#' + this.K.beam.toString(16).padStart(6, '0'), 1); } }
+    if (s[6] !== this.actN) { const first = this.actN < 0; this.actN = s[6]; const a = num(s[5], 0, 5); if (first || dead) return; if (a >= 1 && a <= 3) { this.atk = a; this.atkD = [0, .34, .32, .5][a] / this.tempo; this.atkT = .04; this.hitDone = false; } else if (a === 4) { this.atk = 0; this.dashT = .22; this.ghostT = 0; sfx('dash', this.id, .7); this.land(.3); } else if (a === 5) { this.atk = 0; this.spT = 1.25; this.spDone = false; sfx('charge'); this.G.say(this.pos, this.K.sp, '#' + this.K.beam.toString(16).padStart(6, '0'), 1); } }
     if (hypot(this.nx - this.pos.x, this.nz - this.pos.z) > 4) this.pos.set(this.nx, 0, this.nz);
   }
   strike() {
     if (this.atk === 3 && this.has('quake')) quake(this, false);
     if (this.K.gunner) { this.fire(false); if (this.atk === 3 && this.has('wave')) this.G.shoot({ own: true, fake: true, x: this.pos.x, y: 1, z: this.pos.z, yaw: this.yaw, v: 13, r: 1.05, dmg: 0, T: .85, pierce: true, kind: 'wave', c: this.slashC }); return; } if (this.K.salvo && this.atk === 3) this.salvo(this.yaw, false);
-    const G = this.G, n = this.atk, big = n === 3, x = this.pos.x, z = this.pos.z; G.fx.slash(x, 1.15, z, this.yaw, (this.reach + (big ? .35 : 0)) * 1.05, n === 2 ? -1 : 1, big ? 0 : n === 2 ? -.22 : .22, this.slashC, big ? .3 : .22); sfx('swing');
+    const G = this.G, n = this.atk, big = n === 3, x = this.pos.x, z = this.pos.z; G.fx.slash(x, 1.15, z, this.yaw, (this.reach + (big ? .35 : 0)) * 1.05, n === 2 ? -1 : 1, big ? 0 : n === 2 ? -.22 : .22, this.slashC, big ? .3 : .22); sfx('swing', this.id, .7); G.rubble.hit(x + sin(this.yaw) * this.reach * .55, z + cos(this.yaw) * this.reach * .55, this.reach * .62, big); if (big) this.stamp(x, z);
     if (big && this.has('wave')) G.shoot({ own: true, fake: true, x, y: 1, z, yaw: this.yaw, v: 13, r: 1.05, dmg: 0, T: .85, pierce: true, kind: 'wave', c: this.slashC });
   }
   update(dt) { this.G.by = this; this.live(dt); this.G.by = null; } // `by`: whose shots these are
   live(dt) {
     const G = this.G; this.t += dt; this.age += dt; this.flash = max(0, this.flash - dt * 6); const q = min(1, dt * 13), a = min(this.age, .16); this.pos.x += (this.nx + this.nvx * a - this.pos.x) * q; this.pos.z += (this.nz + this.nvz * a - this.pos.z) * q; this.yaw = turn(this.yaw, this.nyaw, q); this.vel.set(this.nvx, 0, this.nvz);
-    if (this.dashT > 0) { this.dashT -= dt; if ((this.ghostT -= dt) <= 0) { this.ghostT = .05; G.fx.ghost(this.c, this.has('wings') ? 0x40e0a0 : this.K.col[1]); } }
+    if (this.dashT > 0) { this.dashT -= dt; G.rubble.hit(this.pos.x, this.pos.z, .75, this.heft > .6); if ((this.ghostT -= dt) <= 0) { this.ghostT = .05; G.fx.ghost(this.c, this.has('wings') ? 0x40e0a0 : this.K.col[1]); } }
     if (this.atk) { this.atkT += dt; const k = this.atkT / this.atkD; if (!this.hitDone && k > (this.atk === 3 ? .46 : .36)) { this.hitDone = true; this.strike(); } if (k >= 1) this.atk = 0; }
     if (this.spT > 0) { this.spT -= dt; if (this.spT < .75 && !this.spDone) { this.spDone = true; unleash(G, this, false); if (!this.foe) G.mate(this); } }
     if (this.K.shells && G.state === 'play' && !this.dead && (this.shT -= dt) <= 0) { const e = this.foe ? G.coop.rival(this) : G.nearest(this.pos, 11), ok = e && !e.dead && hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 11; this.shT = ok ? this.K.shells : .3; if (ok) this.salvo(atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z), false); }
@@ -232,7 +232,7 @@ export class Coop {
     if (type === 'bl') { G.blot(a.slice(2, 8).map(v => num(v)), num(a[0], 0, 4), num(a[1], 0, 60), true); return; }
     if (type === 'pl') { G.pool(num(a[0]), num(a[1]), num(a[2], 0, 4), num(a[3], 0, 6), num(a[4], 0, 0xffffff), true); return; }
     if (type === 'limb') { G.boss?.limb?.(num(a[0]), num(a[1])); return; }
-    if (type === 'cry') { if (typeof a[0] === 'string' && a[0].length < 12) sfx(a[0]); return; }
+    if (type === 'cry') { if (typeof a[0] === 'string' && a[0].length < 12) sfx(a[0], 'foe'); return; }
     if (type === 'qk') { G.shake(num(a[0], 0, 1)); return; }
     if (type === 'tell') { G.toast(String(a[0]).slice(0, 30), String(a[1] || '').slice(0, 50), num(a[2], 500, 4000)); return; }
     if (type === 'hush') { G.hush(true); return; }

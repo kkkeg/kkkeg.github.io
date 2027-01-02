@@ -9,7 +9,7 @@ import { Lord } from './bosses.js';
 import { setGear, flap, tickGear, held } from './gear.js';
 import { isMob, makeMob, poseMob } from './mobs.js';
 import { Hero, HEROES, isFree, STARS, STAR_HP, starOf, Boss, rot, clamp } from './actors.js';
-import { PROLOGUE, TALE, LAST_WORDS, ENDING, AGAIN, AGAIN_LAST, AGAIN_END } from './story.js';
+import { PROLOGUE, TALE, MIDWAY, MID_END, LAST_WORDS, ENDING, AGAIN, AGAIN_LAST, AGAIN_END } from './story.js';
 import { Minion, Rust, KINDS, dress, legs, saw } from './minions.js';
 import { UPGRADES, byId, modOf, PARTS, COMBOS, TOP } from './upgrades.js';
 import { extras } from './extras.js';
@@ -22,7 +22,7 @@ import { TRICKS, ROOMS, KINDS_OF_ROOM, twoDoors, wavesFor, SHOP, price, LOOT } f
 import { Coop, nick, DUEL_OFF } from './coop.js';
 import { lobby } from './net.js';
 import { unleash } from './specials.js';
-import { shelf, clean, newKey, CAP } from './saves.js';
+import { wider, shelf, clean, newKey, CAP } from './saves.js';
 import { LEVELS, BUZZ, canBuzz, setBuzz, buzz } from './options.js';
 import { Post } from './post.js';
 import { unpack } from './kit.js';
@@ -38,6 +38,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('steelw
 // used to be small fry have to be beaten again as bosses.
 const moved = t => (t / 6 | 0) * 10 + [0, 2, 4, 6, 8, 9][t % 6];
 if (store.get('ver', 0) < 4) { const b = store.get('book', null), t = store.get('tier', 0); if (b) { for (const k of ['viking', 'mage', 'hood', 'shark']) delete b[k]; store.set('book', b); } if (t) store.set('tier', moved(t)); store.set('ver', 4); }
+if (store.get('ver', 0) < 5) { const t = store.get('tier', 0); if (t) store.set('tier', wider(t)); store.set('ver', 5); }
 const clock = s => `${s / 60 | 0}분 ${String(s % 60 | 0).padStart(2, '0')}초`;
 
 const G = {
@@ -151,7 +152,7 @@ function show(id) { if (id && id !== 'pause') $('#toast').classList.remove('on')
 function clearActors() { G.enemies.forEach(e => { if (!e.foe) e.remove(); }); G.enemies.length = 0; G.shots.forEach(s => G.scene.remove(s.m)); G.shots.length = 0; G.kits.forEach(k => G.scene.remove(k.m)); G.kits.length = 0; unpack(G.hero); G.pools.length = 0; G.later.length = 0; G.fx.clear(); G.beamT = null; }
 function enter(i) {
   if (i === 0) tally(); G.sunUp = null; showcase(null); clearActors(); if (G.room) { G.scene.remove(G.room.group); dispose(G.room.group); } G.roomI = i; G.stage = stageOf(G.tier); const duel = !!G.coop?.duel; setHeat(false); setTune(duel ? 'duel' : G.stage.end && i === LAST ? 'last' : STAGES.indexOf(G.stage)); const who = !duel && i === LAST ? G.stage.boss : null; G.room = (duel ? DUEL[i % DUEL.length] : placeOf(G.tier, i))(G.tex.bark); if (who === 'tree') { G.room.zmin = -6.2; G.room.zmax = 7.5; } G.scene.add(G.room.group); under.material.color.set(G.room.under); G.scene.fog.color.set(G.room.fog); G.scene.background.set(G.room.fog); { const set = duel ? DUEL_SET[i % DUEL.length] : setOf(G.tier); post.look(set); G.sky.set(set, duel ? [0, 3, 1, 1, 0][i % DUEL.length] : i, G.room.W, G.room.D); }
-  G.wild = !duel && (G.mode === 'wild' || (G.mode === 'rush' && G.tier >= WILD_AT)); if (!duel && (G.mode || i >= LAST - 1)) poster(faceOf());
+  G.wild = !duel && (G.mode === 'wild' || (G.mode === 'rush' && G.tier >= WILD_AT)); if (!duel && (G.mode || i >= LAST - 1)) { poster(faceOf()); if (G.stage.mid && !G.mode) poster('tyrant_s'); }
   if (duel || i === 0 || i === LAST) G.kind = 'fight'; G.trick = duel || G.tut ? null : G.stage.trick ? G.stage.tint ? { ...TRICKS[G.stage.trick], name: G.stage.tag } : TRICKS[G.stage.trick] : null; setDoors(null); if (!duel) for (const k of G.stage.cast) makeMob(k, 2, 0xffffff, .5).mat.dispose(); // sculpted once, while the screen is dark
   const h = G.hero; if (i === 0) h.spent = 0; h.pos.set(0, 0, who === 'tree' ? 5 : G.room.D / 2 - 3.2); h.vel.set(0, 0, 0); h.yaw = PI; h.dashT = h.atk = h.spT = 0; G.wave = 0; G.waveT = .9; G.cleared = false; G.cut = null; snapCam = true; renderer.shadowMap.needsUpdate = true; if (!shadowsOn) lightsOff();
   const up = G.mode ? MODES[G.mode].up(G.tier) : (1 + .72 * min(G.deep, 5) + .5 * max(0, G.deep - 5)) * (1 + .05 * clamp((G.daily ? 3 : G.tier) - 3, 0, 15)); // the second factor pays for the twenty modules a hero can wear by then
@@ -246,12 +247,12 @@ function openBook(k = bookKind) {
 }
 // ---- runs in progress (saves.js). Each is kept at every room door, with a copy from the start of the stage (`cp`) to go
 // back to after a defeat.
-function current(r) { if (!HEROES[r.id] || !Array.isArray(r.mods)) return false; if (r.v < 3 || !r.v) { r.room = [0, 1, 2, 2, 3][r.room]; r.v = 3; } if (r.v === 3) for (const q of [r, r.cp]) if (q) { q.v = 4; q.tier = moved(q.tier); } return r.room >= 0 && r.room <= LAST && r.tier >= 0; }
+function current(r) { if (!HEROES[r.id] || !Array.isArray(r.mods)) return false; if (r.v < 3 || !r.v) { r.room = [0, 1, 2, 2, 3][r.room]; r.v = 3; } if (r.v === 3) for (const q of [r, r.cp]) if (q) { q.v = 4; q.tier = moved(q.tier); } if (r.v === 4) { for (const q of [r, r.cp]) if (q) { q.v = 5; q.tier = wider(q.tier); } } return r.room >= 0 && r.room <= LAST && r.tier >= 0; }
 const runs = shelf(store, current), slotKey = () => G.coop ? 'crew' : 'run', slotId = () => G.coop ? G.coop.sid : G.sid, runName = () => (G.coop ? G.coop.nm : G.nm) || '';
 const saved = (k = slotKey()) => runs.get(k, slotId()); // the run being played
 function save(room, pick, next) {
   if (G.daily || G.mode) return;
-  const h = G.hero, k = slotKey(), key = slotId(), old = runs.get(k, key), r = { v: 4, key, sid: G.coop?.sid, name: runName(), lv: G.lvI, lo: G.low, id: h.id, kd: room > 0 && room < LAST && !pick && !next ? G.kind : 'fight', lvl: h.lvl, ph: G.perk('hp'), rr: G.rolls, got: G.got, mods: [...h.mods], hp: h.hp, maxHp: h.maxHp, boost: h.boost, gauge: h.gauge, sp: h.spent, bond: G.bond, room, pick, won: [...new Set([...(old ? beat(old) : []), ...(pick ? [G.stage.boss] : [])])], tier: pick ? G.tier + 1 : G.tier, runT: G.runT, kills: G.kills, with: G.coop ? G.coop.allies.map(a => a.name) : undefined };
+  const h = G.hero, k = slotKey(), key = slotId(), old = runs.get(k, key), r = { v: 5, key, sid: G.coop?.sid, name: runName(), lv: G.lvI, lo: G.low, id: h.id, kd: room > 0 && room < LAST && !pick && !next ? G.kind : 'fight', lvl: h.lvl, ph: G.perk('hp'), rr: G.rolls, got: G.got, mods: [...h.mods], hp: h.hp, maxHp: h.maxHp, boost: h.boost, gauge: h.gauge, sp: h.spent, bond: G.bond, room, pick, won: [...new Set([...(old ? beat(old) : []), ...(pick ? [G.stage.boss] : [])])], tier: pick ? G.tier + 1 : G.tier, runT: G.runT, kills: G.kills, with: G.coop ? G.coop.allies.map(a => a.name) : undefined };
   r.cp = room === 0 ? { ...r, hp: h.maxHp } : old && old.tier === r.tier ? old.cp : G.coop ? { ...r, room: 0, kd: 'fight', pick: false, hp: h.maxHp, sp: 0 } : undefined; runs.put(k, r);
 }
 // beaten: back to the start of the stage. A nameless run that never left the first stage is over.
@@ -331,12 +332,12 @@ function begin(nm = '') { plain(); G.sid = newKey(); G.nm = nm; G.tut = null; tu
 // ---------------------------------------------------------------- the tale
 const told = new Set(); let pages = null, pageI = 0, pageEnd = null, capT = 0;
 function tale() { // what has to be told on entering this room, once a run
-  const i = G.roomI, lap = G.tier >= STAGES.length, last = i === LAST && G.stage.end; if (G.auto || G.tut || G.daily || G.mode || G.coop?.duel || (i && !last)) return null; const k = G.tier + '/' + i; if (told.has(k)) return null; told.add(k);
-  return last ? lap ? AGAIN_LAST : LAST_WORDS : lap ? G.tier % STAGES.length ? null : AGAIN : TALE[G.stage.boss].in;
+  const i = G.roomI, lap = G.tier >= STAGES.length, last = i === LAST && (G.stage.end || G.stage.mid && !lap); if (G.auto || G.tut || G.daily || G.mode || G.coop?.duel || (i && !last)) return null; const k = G.tier + '/' + i; if (told.has(k)) return null; told.add(k);
+  return last ? G.stage.mid ? MIDWAY : lap ? AGAIN_LAST : LAST_WORDS : lap ? G.tier % STAGES.length ? null : AGAIN : TALE[G.stage.boss].in;
 }
 function leaf(el, [who, text]) { const f = el.querySelector('.face'), n = el.querySelector('strong'); f.hidden = n.hidden = !who; if (who) { faceAt(f, who); n.textContent = HEROES[who].name; } el.querySelector('p').textContent = text; el.className = el.className.replace(/ (by|voice)\S*/g, '') + (who ? ' by-' + who : ' voice'); }
 function tell(list, end) { pages = list; pageI = 0; pageEnd = end; releaseAll(); leaf($('#tale'), list[0]); tellUI(); show('story'); }
-function tellUI() { const b = $('#tale'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; $('#taleN').textContent = `${pageI + 1} / ${pages.length}`; $('#bTale').textContent = pageI + 1 < pages.length ? '다음' : '계속'; }
+function tellUI() { const a = pages === MIDWAY && pages[pageI][0] === 'tyrant' && poster('tyrant_s'), e = $('#story'); if (a?.ok) e.style.setProperty('--art', `url("${a.src}")`); e.classList.toggle('art', !!a?.ok); const b = $('#tale'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; $('#taleN').textContent = `${pageI + 1} / ${pages.length}`; $('#bTale').textContent = pageI + 1 < pages.length ? '다음' : '계속'; }
 function turnPage(all) { if (!pages) return; sfx('dash'); if (!all && ++pageI < pages.length) { leaf($('#tale'), pages[pageI]); tellUI(); return; } const f = pageEnd; pages = pageEnd = null; f?.(); }
 // friends cannot all wait for one reader, so a party gets captions that turn by themselves
 const SPAN = 4.2; let caps = null; function caption(list) { caps = list; capT = 0; } function captions(dt) { const e = $('#cap'); if (!caps) { if (!e.hidden) e.hidden = true; return; } if (G.state !== 'play') { caps = null; return; } const was = capT ? capT / SPAN | 0 : -1; capT += dt; const i = capT / SPAN | 0; if (i >= caps.length) { caps = null; return; } if (i !== was) { leaf(e, caps[i]); e.hidden = false; $('#bCap').hidden = !(G.coop?.host && G.cut?.kind === 'tale'); } }
@@ -414,7 +415,7 @@ function finish() {
   bank(); if (G.daily) { dayEnd(); return; } if (G.mode) { arenaEnd(); return; } const w = G.result, grew = w && !G.coop?.duel ? grow() : ''; if (G.coop) { if (w && !G.coop.duel) { store.set('wins', store.get('wins', 0) + 1); G.hero.hp = G.hero.maxHp; save(0, true); } } else if (w) { const key = bestKey(G.low), b = store.get(key, 0); store.set('wins', store.get('wins', 0) + 1); if (!G.tier && (!b || G.runT < b)) store.set(key, G.runT); G.hero.hp = G.hero.maxHp; save(0, true); store.set('tier', max(store.get('tier', 0), G.tier + 1)); }
   const go = $('#bNextLap'), again = $('#bAgain'), r0 = G.coop?.duel ? null : saved(), on = w || !!r0; go.hidden = !on; go.textContent = w ? `${G.tier + 2}단계로 이어하기` : `${G.tier + 1}단계 처음부터 다시`; again.className = on ? 'sub' : 'main'; again.textContent = on ? '영웅 바꿔서 이어하기' : '1단계부터 새로'; go.toggleAttribute('data-first', on); again.toggleAttribute('data-first', !on);
   const nx = stageOf(G.tier + 1); $('#endHead').textContent = w ? G.stage.end ? '세상을 구했습니다' : KINDS[G.stage.boss].name + ' 격파' : '기체가 멈췄습니다'; $('#endText').textContent = (w ? G.stage.end ? `끝판왕 ${KINDS[G.stage.boss].name}까지 보스 ${STAGES.length}명을 모두 쓰러뜨렸습니다. 이어 하면 더 강한 밤이 옵니다.` : `다음은 ${nx.name}, 보스는 ${KINDS[nx.boss].name}입니다.` : G.boss && !G.boss.gone ? `${G.boss.name}의 체력이 ${Math.ceil(G.boss.hp / G.boss.maxHp * 100)}% 남았습니다.` : `${G.roomI + 1}번째 방, ${G.room.name}에서 쓰러졌습니다.`) + (G.fresh.length ? ` 새로 합류: ${G.fresh.join(', ')}.` : '') + grew;
-  $('#endStats').className = ''; $('#endStats').innerHTML = ''; for (const [k, v] of G.coop?.duel ? G.coop.stats() : [['단계', `${G.tier + 1}단계, ${G.lv.name}`], ['시간', clock(G.runT)], ['처치', G.kills + '마리'], ['기체', G.hero.K.name], ['장비', [...G.hero.mods].map(m => modOf(m, G.hero.id).name + (G.hero.rank(m) > 1 ? ' ' + G.hero.rank(m) : '')).join(', ') || '없음'], ['부품', `이번 판 +${G.got}, 모두 ${store.get('parts', 0)}개`]]) { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; d.append(a, b); $('#endStats').append(d); } $('#bHome').textContent = '처음으로'; again.hidden = false; if (G.coop) coopEnd(w, go, again, grew); if (G.coop?.duel && w) X.shelf.add('duel'); X.reach(); saveUI('#end'); { const t = w && !G.coop?.duel; $('#endTale').hidden = !t; $('#end').classList.toggle('told', !!t); if (t) { faceAt($('#endTale .face'), G.stage.boss); $('#endTale p').textContent = TALE[G.stage.boss].out; } } if (w && G.stage.end && !G.auto && !G.coop?.duel) { dawn(); tell(G.tier >= STAGES.length ? AGAIN_END : ENDING, () => show('end')); } else show('end');
+  $('#endStats').className = ''; $('#endStats').innerHTML = ''; for (const [k, v] of G.coop?.duel ? G.coop.stats() : [['단계', `${G.tier + 1}단계, ${G.lv.name}`], ['시간', clock(G.runT)], ['처치', G.kills + '마리'], ['기체', G.hero.K.name], ['장비', [...G.hero.mods].map(m => modOf(m, G.hero.id).name + (G.hero.rank(m) > 1 ? ' ' + G.hero.rank(m) : '')).join(', ') || '없음'], ['부품', `이번 판 +${G.got}, 모두 ${store.get('parts', 0)}개`]]) { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; d.append(a, b); $('#endStats').append(d); } $('#bHome').textContent = '처음으로'; again.hidden = false; if (G.coop) coopEnd(w, go, again, grew); if (G.coop?.duel && w) X.shelf.add('duel'); X.reach(); saveUI('#end'); { const t = w && !G.coop?.duel; $('#endTale').hidden = !t; $('#end').classList.toggle('told', !!t); if (t) { faceAt($('#endTale .face'), G.stage.boss); $('#endTale p').textContent = TALE[G.stage.boss].out; } } if (w && G.stage.end && !G.auto && !G.coop?.duel) { dawn(); tell(G.tier >= STAGES.length ? AGAIN_END : ENDING, () => show('end')); } else if (w && G.stage.mid && G.tier < STAGES.length && !G.auto && !G.daily && !G.coop?.duel) { setTune('dawn'); tell(MID_END, () => show('end')); } else show('end');
 }
 // a boss on the player's side has beaten another one
 function grow() {

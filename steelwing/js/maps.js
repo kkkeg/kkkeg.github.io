@@ -1,5 +1,5 @@
 import { harbor, tower, temple, wood } from './maps2.js';
-import { themed, toys, beach, worldEnd, chapel, acid, nest, altar, crowsNest, palace } from './maps3.js';
+import { themed, toys, beach, worldEnd, chapel, acid, nest, altar, crowsNest, palace, geode } from './maps3.js';
 // Five more places, each in four versions: three rooms on the way and the boss's own ground.
 import * as THREE from 'three';
 import { rnd, canvas, tex, L, B, add, halo, speckle, makeGate, lights, follow, scrap, hangar, bones, reef, roots } from './world.js';
@@ -102,6 +102,7 @@ export const STAGES = [
   { name: '고철장', boss: 'rust', rooms: own(scrap), cast: ['crane', 'drone', 'dog'], waves: [['c2 a2', 'a4 b1', 'c3 b1'], ['C a3', 'c2 b3', 'a4 c2'], ['c3 b2', 'A c2', 'C A b1']], set: 4, trick: 4 },
   { name: '독 분지', boss: 'chimera', rooms: themed(volcano, acid), cast: ['beetle', 'mush', 'dog'], waves: [['b3 a2', 'c2 b2', 'a3 b2'], ['c3 b2', 'a3 c2', 'A b3'], ['c3 a2', 'A b2', 'C a2 b2']], set: 14, trick: 4, tint: [0.8, 1.25, 1], tag: '변종' },
   { name: '가라앉은 신전', boss: 'shark', rooms: own(temple), cast: ['turtle', 'jelly', 'puffer'], waves: [['a3 b2', 'c4', 'a3 b2 c1'], ['b3 c2', 'A c3', 'a4 b2'], ['c3 a3', 'A b3', 'A a2 c2']], set: 5, trick: 5 },
+  { name: '자수정 성채', boss: 'tyrant', mid: true, rooms: themed(ice, geode), cast: ['armor', 'lamp', 'ice'], waves: [['a3 b2', 'c2 b2', 'A b2'], ['a4 b2', 'c3 b2', 'C a2'], ['c3 a2', 'A b3', 'A C b2']], set: 19, trick: 4, tint: [1, .74, 1.3], tag: '자수정' },
   { name: '거미 둥지', boss: 'spider', rooms: themed(wood, nest), cast: ['mantis', 'lamp', 'beetle'], waves: [['a3 b2', 'c3 b1', 'A b2'], ['a4 b2', 'c3 a2', 'C b3'], ['c3 b3', 'A c2', 'A C b1']], set: 15, trick: 7, tint: [1.15, 0.7, 0.85], tag: '거미줄' },
   { name: '얼음 동굴', boss: 'dragon', rooms: own(ice), cast: ['snow', 'ice', 'peng'], waves: [['b3 a2', 'c2 b2', 'a4 b2'], ['c3 b2', 'C b2', 'a3 c2 b1'], ['b4 c1', 'A b3', 'C a2 b2']], set: 6, trick: 6 },
   { name: '예언의 제단', boss: 'seer', rooms: themed(tower, altar), cast: ['chess', 'candle', 'cat'], waves: [['a3 b2', 'c4', 'A b2'], ['c4 b2', 'a3 b3', 'C b3'], ['c3 b3', 'A c3', 'A C b2']], set: 16, trick: 3, tint: [1.2, 0.8, 1.1], tag: '예언된' },

@@ -23,6 +23,7 @@ export const LOOKS = [
   l([.02, -.02, .04], [.03, -.005, .01], 1.12, .52, 1.1, .46), // the altar of hands
   l([.0, -.015, .05], [.01, -.01, .02], 1.02, .56, 1, .46), // crow castle
   l([-.005, -.015, .04], [.03, .01, -.02], 1, .64, 1.2, .54), // the dark palace: violet and gold
+  l([.012, -.022, .05], [.03, -.004, .012], 1.1, .56, 1.05, .48), // the amethyst keep: purple stone, gold light
 ];
 export class Post {
   constructor(r) {

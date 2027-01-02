@@ -32,6 +32,7 @@ const TRAP = {
 export const WILD = {
   tree: ['chase', '뛰쫓는 뿌리', '뿌리가 따라옵니다. 멈추지 마세요'], toy: ['grid', '줄무늬 바닥', '불이 꺼진 줄로 옮겨 다니세요', 'whirl', 'feathers'], viking: ['corners', '네 귀퉁이 포격', '구석에서 포탄이 날아옵니다', 'whirl', 'lava'], pup: ['nova', '세 겹 물결', '물결의 빈틈으로 빠져나가세요', 'whirl', 'cut'], horned: ['cross', '마왕의 검진', '길 사이의 틈에 서세요', 'collapse', 'feathers'],
   mage: ['mines', '별 폭탄', '터지기 전에 멀리 떨어지세요', 'spiral', 'sweep'], prophet: ['snare', '촉수 울타리', '열린 쪽으로 빠져나가세요', 'stars', 'collapse'], rust: ['corners', '고철 포대', '구석에서 포탄이 날아옵니다'], chimera: ['mines', '독 주머니', '터지기 전에 멀리 떨어지세요', 'spiral', 'rush'], shark: ['wall', '물의 장막', '장막의 빈틈을 찾으세요', 'whirl', 'grasp'],
+  tyrant: ['cross', '감시자의 선', '길 사이의 틈에 서세요', 'sweep', 'collapse'],
   spider: ['snare', '거미줄 울타리', '열린 쪽으로 빠져나가세요', 'roll', 'knives'], dragon: ['rain', '얼음 운석', '떨어진 자리에서 조각이 튑니다', 'storms', 'feathers'], seer: ['twin', '겹친 예언', '두 원의 바깥으로 나가세요', 'sweep', 'spiral'], hood: ['cross', '그림자 검진', '길 사이의 틈에 서세요', 'cut', 'crows'], witch: ['wall', '깃털 장막', '장막의 빈틈을 찾으세요', 'feathers', 'rays'],
   beast: ['rain', '불타는 운석', '떨어진 자리에서 조각이 튑니다', 'sting', 'chop'], storm: ['chase', '쫓는 벼락', '벼락이 따라옵니다. 멈추지 마세요', 'spiral', 'arms'], king: ['twin', '어둠의 쌍둥이', '두 원의 바깥으로 나가세요', 'collapse', 'cut'], sun: ['nova', '세 겹 불꽃 고리', '고리의 빈틈으로 빠져나가세요', 'sweep', 'arms'],
 };

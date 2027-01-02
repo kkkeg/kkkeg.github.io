@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SHEET, PIECE } from './gearmap.js';
 const { sin, PI } = Math, geos = {}; let solid, glass;
 // How far each drawn piece ripples at its tip; whatever is not listed is stiff.
-const FLEX = { dragonWing: 16, mageWing: 24, darkWing: 18, wave: 22, bugWing: 5, bugWing2: 5, vikTent: 16, vikTent2: 16, hoodTent: 18, hoodTent2: 18, armA: 20, armB: 14, armC: 10, armD: 10, armE: 16, armF: 8, armG: 10, armH: 10, armI: 12, rgWing: 3, tentEye: 16, tentBig: 18, spTail: 10, spWing: 16, chBat: 16, chTail: 10, seHorn: 14, seArm: 10, seBlade: 10, wiWing: 20, wiLow: 18, wiArm: 8 }, clock = { value: 0 };
+const FLEX = { dragonWing: 16, mageWing: 24, darkWing: 18, wave: 22, bugWing: 5, bugWing2: 5, vikTent: 16, vikTent2: 16, hoodTent: 18, hoodTent2: 18, armA: 20, armB: 14, armC: 10, armD: 10, armE: 16, armF: 8, armG: 10, armH: 10, armI: 12, rgWing: 3, tentEye: 16, tentBig: 18, spTail: 10, spWing: 16, chBat: 16, chTail: 10, seHorn: 14, seArm: 10, seBlade: 10, tyWing: 18, wiWing: 20, wiLow: 18, wiArm: 8 }, clock = { value: 0 };
 export const tickGear = t => { clock.value = t % 3600; };
 const ripple = m => { m.onBeforeCompile = s => { s.uniforms.gT = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aF; uniform float gT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nif(aF>0.){ float q=length(position.xy), o=modelMatrix[3].x+modelMatrix[3].z*1.7; transformed.z+=aF*(sin(q*.021-gT*5.5+o)+.5*sin(q*.037-gT*8.3+position.y*.02+o)); transformed.y+=aF*.3*sin(q*.018-gT*4.1+o); }'); }; m.customProgramCacheKey = () => 'ripple'; return m; };
 // Loose things trail behind whoever wears them: a soft spring pulled by speed and by turning.
@@ -59,6 +59,12 @@ export function wear(kind, c) { // returns nothing; everything hangs on c
   if (kind === 'chimera') { P('chWing', 1, [40, 225, -95], 1.1, 80, .22, .16, 2.3); P('chBat', -1, [45, 70, -85], 1.05, 70, .35, .22, 2.9); lone(c, 'torso', 'chTail', 1, [0, -20, -70], 1, 90, 1, .2, 1.7); }
   if (kind === 'prophet') { P('tentEye', 1, [95, 330, -75], 1.1, -30, .25, .16, 1.6); P('tentBig', 1, [95, 355, -45], 1, 50, .25, .18, 1.9); }
   if (kind === 'seer') { P('seHorn', 1, [105, 320, -60], 1.1, 40, .2, .12, 1.7, true); P('seArm', 1, [105, 250, -45], 1.1, 30, .15, .2, 2.1); P('seBlade', 1, [120, 70, -55], 1.15, 30, .2, .2, 1.9, true); }
+  if (kind === 'tyrant') { // the two horns are watchful: they lean this way and that, each in its own time
+    P('tyWing', 1, [30, 105, -95], .92, 80, .3, .2, 2.2); for (const s of ['R', 'L']) J['horn' + s].rotation.order = 'YXZ';
+    const st = new THREE.MeshLambertMaterial({ color: 0x3a2c4c }), am = new THREE.MeshLambertMaterial({ color: 0x8a4ad8, emissive: 0x5a1ab0, emissiveIntensity: .5, flatShading: true }), lid = new THREE.Mesh(new THREE.BoxGeometry(186, 8, 184), st); lid.position.y = 226; J.head.add(lid); // what the crown stands on, and what grows inside it
+    for (const [x, z, h, r, a] of [[0, -6, 78, 24, 0], [34, 16, 52, 17, -.3], [-36, 10, 58, 18, .28], [14, -40, 46, 16, -.1], [-20, 42, 36, 14, .15]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5).translate(0, h / 2, 0), am); m.position.set(x, 222, z); m.rotation.set(z * .005, x, a); m.castShadow = true; J.head.add(m); }
+    c.live = (t, k) => { for (const [q, s] of [['R', -1], ['L', 1]]) J['horn' + q].rotation.set(sin(t * 1.3 * k + s) * .05, sin(t * .9 + s * 1.7) * .07, sin(t * 1.1 * k + s * .8) * .05); };
+  }
   if (kind === 'witch') { P('wiWing', 1, [50, 320, -105], 1.25, 90, .25, .24, 2.7); P('wiLow', 1, [60, 240, -110], 1.25, 80, .35, .22, 2.4); P('wiArm', 1, [110, 330, -50], 1.1, 20, .15, .1, 1.8); }
   if (kind === 'blade') { const s = piece('bladeShield', .86, 30); s.position.set(34, -110, 62); s.rotation.y = .3; J.foreL.add(s); }
   if (kind === 'toy') { const f = piece('flower', 1); f.position.set(16, -185, 30); f.rotation.x = .9; J.foreL.add(f); }

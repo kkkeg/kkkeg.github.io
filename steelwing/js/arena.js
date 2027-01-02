@@ -8,7 +8,7 @@ import { sfx } from './sound.js';
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, hex = c => '#' + c.toString(16).padStart(6, '0'), N = STAGES.length;
 export const WILD_AT = 10; // from here on the bosses of the rush are awakened
 // some take to their new moves better than others; their health evens it out (measured with a bot)
-const EVEN = { toy: 1.4, viking: 1.25, horned: 1.25, prophet: 1.35, rust: 1.3, shark: 1.3, spider: 1.35, hood: 1.4, witch: 1.05, sun: .48, seer: .72, mage: .76, pup: .76, storm: .7, beast: .85, dragon: .82, tree: .88, king: .95, chimera: .95 };
+const EVEN = { toy: 1.4, viking: 1.25, horned: 1.25, prophet: 1.35, rust: 1.3, shark: 1.3, spider: 1.35, hood: 1.4, witch: 1.05, sun: .48, seer: .72, tyrant: 1.15, mage: .76, pup: .76, storm: .7, beast: .85, dragon: .82, tree: .88, king: .95, chimera: .95 };
 // what the two modes do to the numbers (see options.js); deep: how much a blow takes, up: how much a boss can take
 export const MODES = {
   rush: { rolls: 2, picks: 3, mend: .22, level: { ...LEVELS[2], name: '보스 연속전', dmg: 1.2, hp: 1, mend: 0 }, deep: t => .15 + t * .2, up: t => .62 + t * .135 },
@@ -22,7 +22,7 @@ export function arena({ G, $, store, show, faceAt, ready, chosen, go, shelf, rea
   const line = o => o.n ? `${o.n >= N ? `${N}명 모두 격파` : `${o.n}명 격파`}${o.t ? `, ${clock(o.t)}` : ''}` : '아직 기록 없음';
   const who = k => { const id = chosen(); faceAt($(`#${k} .mine .face`), id); $(`#${k} .mine strong`).textContent = HEROES[id].name; };
   // ---- pages
-  function dares() { G.mode = ''; const o = best(), n = STAGES.filter(s => woke(s.boss)).length; $('#rushLine').textContent = o.n ? `최고 기록: ${line(o)}` : '보스 열아홉 명과 쉬지 않고 싸웁니다'; $('#wildLine').textContent = n ? `각성 보스 ${n} / ${N}명 격파` : '이긴 보스가 더 강해져 돌아옵니다'; show('dares'); }
+  function dares() { G.mode = ''; const o = best(), n = STAGES.filter(s => woke(s.boss)).length; $('#rushLine').textContent = o.n ? `최고 기록: ${line(o)}` : '보스 스무 명과 쉬지 않고 싸웁니다'; $('#wildLine').textContent = n ? `각성 보스 ${n} / ${N}명 격파` : '이긴 보스가 더 강해져 돌아옵니다'; show('dares'); }
   function rush() { G.mode = 'rush'; who('rush'); $('#rushBest').textContent = `혼자: ${line(best())}`; $('#rushCrew').textContent = `파티: ${line(crewBest())}`; const n = Math.max(best().n, crewBest().n); row($('#rushRow'), i => i < n); show('rush'); wait('#bRushGo', () => ready(STAGES[0].boss) && ready(chosen()), '도전하기'); }
   function wild(id = boss) {
     G.mode = 'wild'; if (!met(id)) id = STAGES.find(s => met(s.boss) && !woke(s.boss))?.boss || STAGES.find(s => met(s.boss))?.boss || ''; boss = id; who('wild'); const box = $('#wildList'), y = box.scrollTop; box.textContent = '';

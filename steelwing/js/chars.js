@@ -87,7 +87,7 @@ export function charMaterial(n, rim = 0x88bbff, rimPower = .55, gain = 1) {
 }
 
 const CLOTH = { mage: [430, 26, 1], hood: [430, 24, 1.35], flame: [470, 16, .8], king: [520, 18, .9], prophet: [400, 16, .9], seer: [420, 22, 1], witch: [420, 22, 1] }; // robes and coat tails: where the cloth begins, how much it ripples, how loose it is
-const PARENT = { head: 'torso', armR: 'torso', armL: 'torso', foreR: 'armR', foreL: 'armL', shinR: 'thighR', shinL: 'thighL' };
+const PARENT = { head: 'torso', armR: 'torso', armL: 'torso', foreR: 'armR', foreL: 'armL', shinR: 'thighR', shinL: 'thighL', hornR: 'torso', hornL: 'torso' };
 export function makeChar(n, height, rim, rimPower, gain) {
   if (BUILT[n]) return BUILT[n](height, rim, rimPower);
   const { m, parts } = store[n], s = height / m.foot * 1.06;
@@ -104,11 +104,11 @@ export function makeChar(n, height, rim, rimPower, gain) {
 }
 // Friends who picked the same hero each get a colour of their own; the first keeps the original.
 const C = { red: ['빨강', 0xff4a3a], blue: ['파랑', 0x3d84ff], green: ['초록', 0x35d06a], violet: ['보라', 0xa866ff], gold: ['노랑', 0xffc02e] }, set = s => s.split(' ').map(k => ({ name: C[k][0], c: C[k][1] }));
-const COOL = set('red green violet'), WARM = set('blue green violet'), DARK = set('green gold blue'), SETS = { flame: WARM, tree: WARM, viking: WARM, horned: WARM, beast: WARM, rust: WARM, mage: DARK, hood: DARK, crimson: WARM, titan: WARM, bolt: WARM, toy: WARM, duck: DARK, spider: DARK, king: set('red green blue'), seer: DARK, witch: DARK, soldier: set('red blue violet'), ranger: set('red gold violet'), prophet: set('red blue violet'), robo: set('green violet gold'), sun: set('blue green violet') };
+const COOL = set('red green violet'), WARM = set('blue green violet'), DARK = set('green gold blue'), SETS = { flame: WARM, tree: WARM, viking: WARM, horned: WARM, beast: WARM, rust: WARM, mage: DARK, hood: DARK, crimson: WARM, titan: WARM, bolt: WARM, toy: WARM, duck: DARK, spider: DARK, tyrant: DARK, king: set('red green blue'), seer: DARK, witch: DARK, soldier: set('red blue violet'), ranger: set('red gold violet'), prophet: set('red blue violet'), robo: set('green violet gold'), sun: set('blue green violet') };
 // what is not on screen gives its picture back to the graphics chip; it is sent again when needed
 export function rest(keep) { for (const n in store) if (!keep.has(n)) store[n].tex.dispose(); }
 // the fourth colour is worn by a boss that has awakened, and by whoever has beaten it in that state
-const W = { ink: ['흑요석', 0x3a3650], silver: ['백은', 0xf2f8ff], teal: ['청록', 0x22e0cc], blood: ['진홍', 0xe01840], sunny: ['황금', 0xffc42a], frost: ['빙하', 0x86d2ff] }, WAKEN = { tree: 'silver', toy: 'ink', viking: 'teal', pup: 'blood', horned: 'frost', mage: 'ink', prophet: 'blood', rust: 'teal', chimera: 'sunny', shark: 'blood', spider: 'teal', dragon: 'ink', seer: 'sunny', hood: 'blood', witch: 'silver', beast: 'frost', storm: 'ink', king: 'silver', sun: 'frost' }, AWAKE = Object.fromEntries(Object.entries(WAKEN).map(([k, w]) => [k, { name: '각성 ' + W[w][0], c: W[w][1] }]));
+const W = { ink: ['흑요석', 0x3a3650], silver: ['백은', 0xf2f8ff], teal: ['청록', 0x22e0cc], blood: ['진홍', 0xe01840], sunny: ['황금', 0xffc42a], frost: ['빙하', 0x86d2ff] }, WAKEN = { tree: 'silver', toy: 'ink', viking: 'teal', pup: 'blood', horned: 'frost', mage: 'ink', prophet: 'blood', rust: 'teal', chimera: 'sunny', shark: 'blood', spider: 'teal', tyrant: 'sunny', dragon: 'ink', seer: 'sunny', hood: 'blood', witch: 'silver', beast: 'frost', storm: 'ink', king: 'silver', sun: 'frost' }, AWAKE = Object.fromEntries(Object.entries(WAKEN).map(([k, w]) => [k, { name: '각성 ' + W[w][0], c: W[w][1] }]));
 export const dyeOf = (id, i) => i === 4 ? AWAKE[id] || null : i > 0 && (SETS[id] || COOL)[i - 1] || null;
 export function dye(h, i) { // h: a Hero; i: 0 for the original, 1 to 3, or 4 for an awakened boss
   const d = dyeOf(h.id, i); i = d ? i : 0; if ((h.skin || 0) === i) return; h.skin = i; const c = new THREE.Color(d ? d.c : 0xffffff); h.c.u.uDye.value.set(c.r, c.g, c.b, d ? i === 4 ? .9 : .78 : 0);

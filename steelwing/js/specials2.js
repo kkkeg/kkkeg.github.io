@@ -89,6 +89,14 @@ const MOVE = {
       at(T, () => { const x = X(), z = Z(); F.slash(x, 1.2, z, a, 2 * wide, i % 2 ? 1 : -1, .7, C, .22); F.burst(x, 1.1, z, 8, { c: 0xd8b0ff, v: 5 }); sfx(i % 2 ? 'hit' : 'swing'); shake(.16); wipe(x, z, 1.7); for (const q of near(x, z, 1.5 * wide)) hit(q, q === e ? 26 * few(L0.length) : 9, { x: sx, z: sz }, 1.5, i === 15); });
     });
   },
+  tyrant({ F, C, wide, yaw, near, hit, wipe, at, here, shake }) { // eight eyes open one after another, then the star on its chest bursts
+    sfx('laser'); for (let i = 0; i < 8; i++) at(.08 + i * .11, () => {
+      const p = here(), L0 = near(p.x, p.z, 12), e = L0[i % max(1, L0.length)], a = e ? atan2(e.pos.x - p.x, e.pos.z - p.z) : yaw + (i - 3.5) * .3, s = i % 2 ? 1 : -1, x = p.x + cos(yaw) * s * 1.1, z = p.z - sin(yaw) * s * 1.1, b = e ? atan2(e.pos.x - x, e.pos.z - z) : a, len = 11;
+      F.beam(x + sin(b) * len / 2, 1.9, z + cos(b) * len / 2, b, .42 * wide, len, i % 2 ? C : 0xffc24a, .24); F.flash?.(x, 2, z, C); sfx('zap'); shake(.18); wipe(x + sin(b) * 3, z + cos(b) * 3, 2);
+      for (const q of near(p.x, p.z, len)) { const dx = q.pos.x - x, dz = q.pos.z - z, f = dx * sin(b) + dz * cos(b), o = abs(dx * cos(b) - dz * sin(b)); if (f > -.3 && o < (.75 + (q.rad || .5) * .6) * wide) hit(q, (q === e ? 24 : 12) * few(L0.length), { x, z }, 2); } if (e) { F.burst(e.pos.x, 1, e.pos.z, 10, { c: 0xe0b0ff, v: 7 }); F.ring(e.pos.x, e.pos.z, 1.8, C, .25); }
+    });
+    at(1.1, () => { const p = here(), x = p.x, z = p.z, R = 4.8 * wide; sfx('boom'); shake(1); F.boom(x, 1.2, z, 0xffc24a, 1.7); F.ring(x, z, R + 1, C, .5); F.crack(x, z, C, 3.2); for (let k = 0; k < 10; k++) { const r = k % 2 ? R * .45 : R * .85, a = k * .628; F.pillar(x + sin(a) * r, z + cos(a) * r, k % 2 ? 0xffc24a : C, k % 2 ? 3 : 4.4); } wipe(x, z, R); for (const q of near(x, z, R)) hit(q, 52, { x, z }, 11, true); });
+  },
   king({ F, C, wide, x0, z0, yaw, near, hit, wipe, at, shake }) { // a black star that swallows, then bursts
     const e = near(x0, z0, 11, 1)[0], x = e ? e.pos.x : x0 + sin(yaw) * 4, z = e ? e.pos.z : z0 + cos(yaw) * 4, R = 5 * wide, g = new THREE.Group(), T = 1.35; mesh(g, ball(), new THREE.MeshBasicMaterial({ color: 0x06020c }), 0, 0, 0).castShadow = false; for (const [s, c, o] of [[1.25, C, .4], [1.6, 0xffb04a, .16]]) mesh(g, ball(), F.glowMat(c, o), 0, 0, 0, [s, s, s]).castShadow = false; sfx('rumble'); sfx('wind');
     F.add(g, T, k => { g.position.set(x, 1.6, z); g.scale.setScalar((.3 + k * 1.1) * (k > .94 ? max(.01, (1 - k) / .06) : 1)); for (let i = 0; i < 3; i++) { const a = random() * 6.28, r = R * (.5 + random() * .6); F.spark(x + cos(a) * r, .4 + random() * 2.4, z + sin(a) * r, { c: i ? C : 0xffc86a, v: 0, dx: -cos(a) * 9 - sin(a) * 5, dz: -sin(a) * 9 + cos(a) * 5, g: 0, s: .34, t: .45 }); } });

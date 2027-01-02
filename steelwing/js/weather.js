@@ -15,7 +15,7 @@ const KIND = {
 const SKY = [
   [['dust', 0x9fb4c4, .5], ['dust', 0xa79fd0, .5], ['bubble', 0x6fd0c8, .42], ['ash', 0xa03a30, .5]],
   Array(4).fill(['rain', 0x8fa8b8, .66]), Array(4).fill(['ash', 0xa05070, .6]), Array(4).fill(['dust', 0x8a70d0, .5]), Array(4).fill(['rain', 0x8fa4a8, .55]), Array(4).fill(['bubble', 0x5ab8b0, .5]), Array(4).fill(['snow', 0xd6f0ff, .62]), Array(4).fill(['dust', 0x8f9ab8, .8]), Array(4).fill(['ember', 0x6a2c24, .5]), [...Array(3).fill(['petal', 0xffffff, .55]), ['gale', 0x9fb4f0, .55]],
-  ...[['petal', 0xffc8e0, .4], ['petal', 0xe8f8ff, .35], ['ember', 0x7a3040, .5], ['bubble', 0x4aa078, .6], ['ember', 0x3a8a5a, .6], ['dust', 0x9a7088, .7], ['ash', 0xa050a0, .55], ['gale', 0x7a60a8, .6], ['ash', 0x6a50a0, .6]].map(q => Array(4).fill(q)),
+  ...[['petal', 0xffc8e0, .4], ['petal', 0xe8f8ff, .35], ['ember', 0x7a3040, .5], ['bubble', 0x4aa078, .6], ['ember', 0x3a8a5a, .6], ['dust', 0x9a7088, .7], ['ash', 0xa050a0, .55], ['gale', 0x7a60a8, .6], ['ash', 0x6a50a0, .6], ['dust', 0x7a50b8, .6]].map(q => Array(4).fill(q)),
 ];
 const raw = h => new THREE.Color().setHex(h, THREE.LinearSRGBColorSpace); // these shaders write screen colours directly
 const B = 'vec3(28.,10.,28.)';

@@ -7,7 +7,7 @@ const BASS = { drive: '0-0-7-0-0-5-0-7-', hop: '0---4---7---4---', long: '0-----
 const T = (key, sc, bpm, prog, tune, hook, kit, bass, lead = 'triangle', low = 'sawtooth') => ({ key, sc, bpm, prog, tune, hook, kit: KIT[kit], bass: BASS[bass], lead, low });
 export const TUNES = {
   title: T(38, MIN, 92, [0, 5, 2, 6], '4---7-6-4---2---3---5-4-2-------', '7-6-4-2-3-4-2---7-6-4-2-1-2-0---', 'march', 'long'),
-  // the nineteen stages, in the order they are met
+  // the twenty stages, in the order they are met
   s: [
     T(38, MIN, 132, [0, 5, 2, 6], '--0-2---4--3-2---4-5-4-2-1--0---', '0-0-4---3-2-1---0-0-5---4-3-1---', 'rock', 'drive'), // wasteland
     T(48, MAJ, 138, [0, 3, 4, 0], '4-4-5-4-2-0-2---3-3-4-3-1---4---', '7-4-7-4-9-7-4-2-3-5-7-5-4-2-1---', 'toy', 'hop', 'square', 'triangle'), // toy factory
@@ -19,6 +19,7 @@ export const TUNES = {
     T(35, MIN, 130, [0, 0, 5, 6], '0-0---3-0-0---4-0-0---6-4---3---', '7-7-0-7-6-0-4-0-7-7-0-7-9-7-6---', 'run', 'pulse', 'square'), // scrapyard
     T(37, PHR, 124, [0, 1, 5, 1], '0-1-0---3-1-0---0-1-3-4-3-1-0---', '4-3-4---5-4-3-1-4-3-4---7-5-4---', 'tribe', 'drive', 'square'), // poison basin
     T(40, DOR, 118, [0, 3, 6, 4], '4---6-7---6-4---3---4-6---4-2---', '7-9-7-6-4---6-7-9---b-9-7-------', 'sway', 'sway', 'triangle', 'triangle'), // sunken temple
+    T(35, HAR, 136, [0, 5, 0, 4], '0-0-7---6-4---3-4---2---1---4---', '7-9-b---9-7-8---7-6-4---6-7-4---', 'march', 'gallop', 'sawtooth'), // amethyst keep
     T(34, HIJ, 142, [0, 1, 0, 3], '0-1-2-1-0-1-2-1-3-2-1-2-1---0---', '7-6-7-8-7-6-5-4-5-4-5-6-5-4-2-1-', 'run', 'pulse', 'square'), // spider nest
     T(41, MIN, 112, [0, 2, 5, 6], '7---9---b---9---7---6---4-------', 'b-9-7---9-7-6---7-6-4---6-4-2---', 'march', 'long', 'triangle', 'triangle'), // ice cave
     T(39, HIJ, 120, [0, 3, 1, 0], '0---2-3-4---3-2-1---2-3-2-------', '4-5-7---5-4-2---4-5-7-8-7-------', 'tribe', 'walk', 'sawtooth', 'triangle'), // altar of the seer

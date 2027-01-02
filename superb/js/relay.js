@@ -34,7 +34,7 @@ const Relay = (() => {
 
   // The room's side: answers whoever knocks. free(sid) says whether the seat is empty, take(pipe) starts the game.
   function host(room, free, take) {
-    const base = 'supersteelb21/' + room + '/', pipes = {};
+    const base = 'supersteelb22/' + room + '/', pipes = {};
     const lines = HOSTS.map(u => line(u, [base + 'door'], (t, m, l) => {
       if (t === base + 'door') { const s = String(m.sid || ''); if (!/^[a-z0-9]{12,40}$/.test(s)) return; if (!pipes[s] && !free()) { l.say(base + s + '/g', { hs: 'full' }); return; } l.listen(base + s + '/h'); l.say(base + s + '/g', { hs: 'hi' }); return; }
       const s = t.slice(base.length, -2); if (m.hs === 'go') { if (pipes[s]) { if (pipes[s].line === l) l.say(base + s + '/g', { hs: 'ok' }); return; } if (!free()) { l.say(base + s + '/g', { hs: 'full' }); return; } const c = pipes[s] = pipe(l, base + s + '/g'); l.say(base + s + '/g', { hs: 'ok' }); take(c); }
@@ -45,7 +45,7 @@ const Relay = (() => {
 
   // The friend's side: knocks on every broker and keeps the first one that answers.
   function guest(room, take, full) {
-    const base = 'supersteelb21/' + room + '/', sid = rnd(), me = base + sid + '/g', to = base + sid + '/h'; let won = null, c = null, over = false;
+    const base = 'supersteelb22/' + room + '/', sid = rnd(), me = base + sid + '/g', to = base + sid + '/h'; let won = null, c = null, over = false;
     const lines = HOSTS.map(u => line(u, [me], (t, m, l) => {
       if (over) return; if (m.hs === 'full') { if (!c) { over = true; full(); } } else if (m.hs === 'hi') { if (!won) won = l; if (won === l && !c) l.say(to, { hs: 'go' }); }
       else if (m.hs === 'ok') { if (won === l && !c) { c = pipe(l, to); lines.forEach(x => x !== l && x.stop()); clearInterval(knock); take(c); } } else if (c && c.open && won === l) c.emit('data', m);

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>선생님 몰래!</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="선생님 몰래 장난치는 눈치 게임. 친구랑 최대 8명이 같이 해요.">
+<meta property="og:title" content="🤫 선생님 몰래!">
+<meta property="og:description" content="누르면 바로 같이 할 수 있어요 (설치 없음)">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#8fd0ff;color:#3a3042;color-scheme:light;font:18px/1.35 Jua,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;border:0;cursor:pointer;color:inherit;touch-action:manipulation}
+button:focus-visible{outline:4px solid #3a7ae2;outline-offset:3px}
+[hidden]{display:none!important}
+#danger{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 70px 24px #e2343e;opacity:0}
+#danger.on{opacity:1}#danger.boss{box-shadow:inset 0 0 70px 24px #7a3ebe}
+#cctv{position:absolute;right:12px;top:200px;width:138px;height:138px;border-radius:12px;border:5px solid #7a3ebe;pointer-events:none}
+#cctv span{position:absolute;left:0;bottom:0;right:0;background:#7a3ebe;color:#fff;font-size:15px;text-align:center}
+#lesson{position:absolute;left:0;right:0;top:34%;margin:auto;width:min(calc(100% - 32px),440px);background:#24263e;color:#fff;border-radius:24px;box-shadow:0 0 0 4px #ffc42e;padding:16px 20px;text-align:center;font-size:19px;pointer-events:none}
+#lesson b{display:block;font-size:36px;font-weight:400}
+#top{position:absolute;left:12px;right:12px;top:12px;display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}
+.pill{background:#fffaee;border-radius:22px;padding:0 16px;height:44px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+#coins{justify-self:start;box-shadow:0 0 0 3px #ffc42e}
+#time{background:#24263e;color:#fff;font-variant-numeric:tabular-nums}
+#time.hot{background:#e2343e}
+#shopB,#bookB{background:#3a7ae2;color:#fff}#bookB{background:#7a3ebe}
+@media(max-width:470px){#shopB,#bookB{width:52px;padding:0;justify-content:center;font-size:24px}#shopB span,#bookB span{display:none}}
+#banner{grid-column:1/-1;justify-self:center;width:min(100%,430px);height:52px;border-radius:18px;background:#767488;color:#fff;font-size:23px;display:grid;place-items:center;pointer-events:none}
+#toasts{position:absolute;top:194px;left:12px;right:12px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#toasts div{background:#24263e;color:#fff;border-radius:20px;padding:7px 18px;font-size:17px;text-align:center}
+#pot{position:absolute;left:50%;transform:translateX(-50%);bottom:136px;box-shadow:0 0 0 3px #e1d5be;font-size:20px;pointer-events:none}
+#acts{position:absolute;left:12px;right:12px;bottom:16px;display:flex;justify-content:center;gap:10px;pointer-events:none}
+#acts button{pointer-events:auto;touch-action:none;flex:1;max-width:128px;height:106px;border-radius:22px;box-shadow:0 0 0 4px #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;line-height:1.15}
+#acts b{font-size:42px;line-height:1.1;font-weight:400}
+#acts small{font-size:14px;opacity:.8}
+#acts button.on{transform:scale(.91);filter:brightness(.92)}
+#acts button.cool{opacity:.5}
+#class{position:absolute;top:130px;left:12px;right:12px;display:flex;justify-content:center;gap:5px;pointer-events:none}
+#class div{position:relative;flex:1;max-width:58px;background:#fffaeee6;border-radius:12px;padding:4px 0 2px;display:flex;flex-direction:column;align-items:center}
+#class div.busy{background:#ffe896}#class div.out{opacity:.55}
+#class div.human{box-shadow:0 0 0 2.5px #238a4c}#class span{max-width:100%;overflow:hidden;font-size:13px;line-height:1.25;letter-spacing:-.4px;white-space:nowrap}
+#class b{position:absolute;right:-3px;top:-7px;font-size:22px;line-height:1;font-weight:400}
+.face{position:relative;display:block;width:28px;height:28px;border-radius:5px;background:#ffd5af;box-shadow:0 5px 0 -1px var(--shirt);margin-bottom:5px}
+.face u{position:absolute;left:-2px;right:-2px;top:-2px;height:10px;border-radius:5px 5px 0 0;background:var(--hair)}
+.face em{position:absolute;top:13px;left:7px;width:4px;height:7px;background:#1e1e28}.face em+em{left:17px}
+#tell{position:absolute;left:12px;right:12px;bottom:16px;max-width:410px;margin:auto;background:#24263e;color:#fff;border-radius:24px;padding:12px;text-align:center}
+#tell p{margin:0;font-size:23px;line-height:1.15}#tell small{display:block;font-size:15px;opacity:.85;margin:3px 0 8px}
+#tell>i{display:block;height:8px;border-radius:4px;background:#ffffff33;margin-bottom:10px;overflow:hidden}#tell>i i{display:block;height:100%;background:#ffc42e;border-radius:4px}
+#suspects{display:flex;gap:10px}
+#suspects button{flex:1;height:96px;border-radius:18px;background:#fffaee;color:#3a3042;font-size:19px;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+#suspects .face{transform:scale(1.35);margin-bottom:16px}#suspects button:disabled{opacity:.5}
+#stick{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:#ffffff59;box-shadow:inset 0 0 0 4px #ffffffb0;pointer-events:none}
+#stick i{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:#fff}
+.panel{position:absolute;inset:0;margin:auto;width:min(calc(100% - 24px),560px);height:fit-content;max-height:calc(100% - 24px);overflow:auto;touch-action:pan-y;background:#fffaee;border-radius:26px;box-shadow:0 0 0 5px #e1d5be,0 18px 50px #0005;padding:20px;text-align:center}
+.panel h1,.panel h2{margin:0 0 10px;font-weight:400;line-height:1.1;font-size:34px}
+.panel h2{font-size:28px}
+#badges div{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;box-shadow:0 0 0 3px #e1d5be;padding:8px 10px;margin-top:11px;text-align:left}
+#badges .done{box-shadow:0 0 0 3px #ffc42e}#badges b{font-size:32px;font-weight:400}#badges span{flex:1;line-height:1.2}#badges small{display:block;font-size:14px;color:#6b6175}
+#badges button{height:44px;padding:0 10px;border-radius:13px;background:#238a4c;color:#fff;font-size:16px;white-space:nowrap}#badges button:disabled{background:#eee5d3;color:#3a3042}#badges .use{background:#767488}
+#shop h2,#book h2{text-align:left;padding-right:56px}
+.panel p{margin:0;text-align:left;font-size:18px;line-height:1.5;display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start;padding:4px 0}
+.panel p i{width:16px;height:16px;border-radius:50%;margin-top:6px}
+.go{background:#2ea05c;color:#fff;border-radius:20px;font-size:26px;height:60px;width:min(100%,280px);margin-top:14px}
+.seg{display:flex;gap:8px;margin-top:12px}
+.seg button{flex:1;height:48px;border-radius:16px;background:#e9dec8;font-size:19px}
+.seg button[aria-pressed=true]{background:#3a7ae2;color:#fff}
+.lessons button{height:58px;font-size:23px;line-height:1;padding:0}.lessons small{display:block;font-size:14px;margin-top:3px}
+.note{font-size:15px;color:#6b6175;margin-top:10px}
+#items{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;margin:14px 0 4px}
+#items div{background:#fff;border-radius:18px;box-shadow:0 0 0 3px #e1d5be;padding:8px 10px 10px}
+#items div.eq{box-shadow:0 0 0 3px #ffc42e}
+#items b{display:block;font-size:38px;line-height:1.2;font-weight:400}
+#items small{display:block;font-size:14px;color:#6b6175}
+#items button{width:100%;height:44px;border-radius:14px;color:#fff;background:#2ea05c;margin-top:6px}
+#items .own{background:#3a7ae2}#items .use{background:#767488}
+#close,#closeB,.x{position:absolute;right:14px;top:14px;width:46px;height:46px;border-radius:15px;background:#e2343e;color:#fff;font-size:22px}
+#rows div{display:flex;justify-content:space-between;gap:10px;background:#fff;border-radius:14px;padding:8px 16px;margin-top:7px;font-size:19px}
+#rows div.me{background:#ffe896}#rows div.human{background:#d9f2df}
+.blue{background:#3a7ae2}.go:disabled{opacity:.5}.two{display:flex;gap:10px}.two .go{flex:1;font-size:23px;padding:0 6px}
+.plain{background:none;text-decoration:underline;height:44px;padding:0 16px;color:#6b6175;margin-top:4px}
+#lobby label{display:block;text-align:left;font-size:17px}#lobby input{display:block;width:100%;height:52px;margin-top:4px;border:3px solid #e1d5be;border-radius:16px;background:#fff;color:inherit;font:inherit;font-size:22px;padding:0 14px;touch-action:auto;user-select:text;-webkit-user-select:text}
+#code{text-transform:uppercase;letter-spacing:4px}.joinRow{display:flex;gap:10px;align-items:flex-end;border-top:3px dashed #e1d5be;margin-top:18px;padding-top:14px}.joinRow label{flex:1}.joinRow .go{width:128px;height:52px;font-size:21px}
+.invited #make{display:none}.invited .joinRow{border:0;margin-top:6px;padding:0;display:block}.invited .joinRow .go{width:min(100%,280px);height:60px}
+#codeBig{font-size:46px;line-height:1.2;letter-spacing:6px;color:#3a7ae2}#linkText{font-size:15px;margin-top:8px;word-break:break-all;user-select:all;-webkit-user-select:all}
+#who{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}#who span{background:#fff;border:3px solid;border-radius:14px;padding:4px 12px}#who small{flex-basis:100%;font-size:15px;color:#6b6175}
+.guest .hostOnly,.online .soloOnly,body:not(.online) .onlineOnly,body:not(.guest) .guestOnly{display:none!important}
+@media(orientation:landscape) and (max-height:560px){
+ #top{grid-template-columns:auto auto minmax(0,1fr) auto auto}#cctv{top:64px;right:auto;left:12px;width:150px;height:120px}#lesson{top:70px}#lesson b{font-size:28px}#bookB{order:4}#banner{grid-column:auto;order:3;height:44px;font-size:20px;width:min(100%,360px)}#shopB{order:4}
+ #class{top:62px;right:auto;left:50%;transform:translateX(-50%);width:400px}#tell{left:auto;right:16px;margin:0;width:330px;padding:10px}#tell small{margin:2px 0 5px}#tell>i{margin-bottom:7px}#suspects button{height:84px}#toasts{top:122px}#acts{left:auto;right:16px;width:330px}#acts button{height:96px}#pot{left:auto;right:16px;width:330px;justify-content:center;transform:none;bottom:124px;height:38px}
+ .panel{padding:14px 20px}.panel p{font-size:15px;padding:0}.seg{margin-top:7px}.seg button{height:40px}.lessons button{height:44px;font-size:19px}.lessons small{display:inline;margin:0 0 0 4px}.go{height:50px;margin-top:10px}.panel h1{font-size:27px}
+}
+</style></head><body>
+<canvas id="view" aria-label="3D 교실"></canvas>
+<div id="danger"></div>
+<div id="hud" hidden>
+ <div id="top"><div class="pill" id="coins">🪙 0</div><div class="pill" id="time">2:00</div><button class="pill" id="bookB" aria-label="도감">📖<span>도감</span></button><button class="pill" id="shopB" aria-label="상점">🛒<span>상점</span></button><div id="banner" role="status"></div></div>
+ <div id="toasts"></div>
+ <div id="class" aria-hidden="true"></div>
+ <div class="pill" id="pot"></div>
+ <div id="tell" hidden><p>👉 쟤가 그랬어요!</p><small>멈칫할 때도 장난친 친구는? 틀리면 내가 복도!</small><i><i id="tellBar"></i></i><div id="suspects"></div></div>
+ <div id="acts">
+  <button data-k="eat" style="background:#ffb347"><b>🍪</b>간식 먹기<small>꾹 누르기</small></button>
+  <button data-k="dance" style="background:#ff80ab"><b>💃</b>춤추기<small>꾹 누르기</small></button>
+  <button data-k="note" style="background:#78c8ff"><b>✉️</b>쪽지 주기<small>꾹 누르기</small></button>
+ </div>
+ <div id="cctv" hidden><span>👠 지금 복도!</span></div>
+ <div id="lesson" hidden><b id="lessonT"></b><span id="lessonD"></span></div>
+ <div id="stick" hidden><i></i></div>
+</div>
+<section class="panel" id="start">
+ <h1>🤫 선생님 몰래!</h1>
+ <p><i style="background:#2ea05c"></i>선생님이 칠판을 볼 때 버튼을 꾹 눌러 장난쳐요</p>
+ <p><i style="background:#ffc42e"></i>멈칫하면 위험! 대신 점수가 3배예요</p>
+ <p><i style="background:#e2343e"></i>돌아보면 얼음! 버튼도 움직임도 멈춰요</p>
+ <p><i style="background:#24263e"></i>멈칫할 때도 장난친 친구를 일러요. 맞히면 주머니를 뺏어요!</p>
+ <p><i style="background:#7a3ebe"></i>교장 선생님 발소리는 5배! 나타나면 장난 금지</p>
+ <p><i style="background:#3a7ae2"></i>바닥을 밀면 걸어요. 셋이 같이 춤추면 점수 2배!</p>
+ <div class="seg" id="level"><button data-l="easy">쉬움</button><button data-l="normal">보통</button><button data-l="hard">어려움</button></div>
+ <div class="seg lessons"></div>
+ <div class="two"><button class="go" id="go">혼자 하기</button><button class="go blue" id="together">친구랑 같이</button></div>
+ <div class="note">혼자 하면 반 친구들은 컴퓨터가 움직여요.</div>
+</section>
+<section class="panel" id="lobby" hidden><button id="lobbyX" class="x" aria-label="닫기">X</button><h2>👫 친구랑 같이하기</h2>
+ <div id="lobbyIn">
+  <label>내 별명<input id="nick" maxlength="6" autocomplete="off" placeholder="6글자까지"></label>
+  <div class="note" id="nickMsg" role="status">진짜 이름이나 학교 이름 말고 별명을 써요</div>
+  <button class="go" id="make">방 만들기</button>
+  <div class="joinRow"><label>친구가 준 방 코드<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"></label><button class="go blue" id="join">들어가기</button></div>
+ </div>
+ <div id="lobbyRoom" hidden>
+  <div id="lobbyMsg" role="status"></div><div id="codeBig"></div>
+  <button class="go blue" id="share">🔗 친구에게 링크 보내기</button><div id="linkText" hidden></div>
+  <div id="who"></div>
+  <div class="hostOnly"><div class="seg"><button data-l="easy">쉬움</button><button data-l="normal">보통</button><button data-l="hard">어려움</button></div><div class="seg lessons"></div></div>
+  <button class="go" id="goAll">다 같이 시작!</button>
+  <button class="plain" id="leave">방 나가기</button>
+ </div>
+</section>
+<section class="panel" id="result" hidden><h2>🏆 이번 판 결과</h2><div id="rows"></div><button class="go hostOnly" id="again">한 판 더!</button><div class="guestOnly note">방장이 다음 판을 시작하면 바로 들어가요</div><div class="note" id="tip"></div><div class="seg hostOnly" id="level2"><button data-l="easy">쉬움</button><button data-l="normal">보통</button><button data-l="hard">어려움</button></div><div class="seg lessons hostOnly"></div><button class="plain onlineOnly" id="leave2">방 나가기</button></section>
+<section class="panel" id="book" hidden><button id="closeB" aria-label="닫기">X</button><h2>📖 장난 도감</h2><div id="badges"></div><div class="note soloOnly">도감을 보는 동안 게임은 멈춰 있어요.</div><div class="note onlineOnly">친구들은 계속 놀고 있어요!</div></section>
+<section class="panel" id="shop" hidden><button id="close" aria-label="닫기">X</button><h2>🛒 쉬는 시간 매점</h2><div class="seg" id="tabs"></div><div id="items"></div><div class="note soloOnly">상점을 보는 동안 게임은 멈춰 있어요.</div><div class="note onlineOnly">친구들은 계속 놀고 있어요!</div></section>
+<script src="world.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="relay.js"></script>
+<script src="net.js"></script>
+<script src="game.js"></script>
+</body></html>

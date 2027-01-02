@@ -10,6 +10,7 @@ import { FEATS, prize, shelfOf } from './feats.js';
 import { GLOWS } from './glow.js';
 import { eul } from './arena.js';
 import { SAYS } from './coop.js';
+import { medals, icon } from './medals.js';
 import { sfx } from './sound.js';
 const { min, max } = Math, hex = c => '#' + c.toString(16).padStart(6, '0'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 
@@ -53,11 +54,15 @@ export function extras({ G, $, store, show, faceAt, wearKit, start, recolor, pai
   // the same offers for the same room, whoever plays and however often
   const roll = tag => G.daily ? dice(`${G.daily.n}/${G.roomI}/${tag}`) : Math.random;
   // ---------------------------------------------------------------- what everyone did in this stage
+  let shown = '';
   function crewTable() {
-    const c = G.coop, box = $('#endCrew'), on = !!c && !c.duel; box.hidden = !on; if (!on) return; const all = [{ me: true, n: c.name, h: G.hero.id, c: c.skin(c.s.me), t: [G.tally.d, G.tally.k, G.tally.r, G.tally.x, G.tally.t] }, ...[...c.tallies.values()].slice(0, 5)]; if (all.length < 2) { box.hidden = true; return; }
-    const key = JSON.stringify(all); if (key === box.dataset.key) return; box.dataset.key = key; const top = Math.max(1, ...all.map(q => q.t[0])), left = new Set(all), give = (name, f, low) => { const a = [...left].map(q => [f(q), q]).sort((p, q) => q[0] - p[0]); if (a[0] && a[0][0] > low) { a[0][1].title = name; left.delete(a[0][1]); } };
-    give('최고의 딜러', q => q.t[0], 0); give('구조 대장', q => q.t[2], 0); give('부하 사냥꾼', q => q.t[1], 0); give('강철 몸', q => q.t[3] ? -1 : 1e6 - q.t[4], 0); for (const q of left) q.title = q.t[3] > 1 ? '오뚝이' : '든든한 동료';
-    box.textContent = ''; for (const q of all.sort((p, r) => r.t[0] - p.t[0])) { const d = el('div', 'mate2' + (q.me ? ' me' : '')), f = el('i', 'face'), b = el('div', 'bar2'), i = el('i'), y = dyeOf(q.h, q.c); faceAt(f, q.h); i.style.transform = `scaleX(${q.t[0] / top})`; if (y) i.style.background = hex(y.c); b.append(i); d.append(f, el('strong', '', q.n + (q.me ? ' (나)' : '')), el('em', '', q.title), b, el('small', '', `피해 ${fmt(q.t[0])}, 처치 ${q.t[1]}, 구조 ${q.t[2]}`)); box.append(d); }
+    const c = G.coop, box = $('#endCrew'), on = !!c && !c.duel, y = G.tally; if (!on) { box.hidden = true; return; } const all = [{ me: true, n: c.name, h: G.hero.id, c: c.skin(c.s.me), t: [y.d, y.k, y.r, y.x, y.t, y.b, y.c, y.s, y.f, y.j].map(Math.round) }, ...[...c.tallies.values()].slice(0, 5).map(q => ({ ...q }))]; if (all.length < 2) { box.hidden = true; return; } box.hidden = false;
+    const key = JSON.stringify(all); if (key === box.dataset.key) return; box.dataset.key = key; const run = c.run + '/' + G.tier + '/' + G.result, first = run !== shown; shown = run; medals(all); const top = max(1, ...all.map(q => q.t[0])), joint = max(...all.map(q => q.t[9])); box.textContent = ''; box.classList.toggle('go', first);
+    const head = el('div', 'crewHead'); head.append(el('b', '', '우리 팀 결과'), el('span', '', joint ? `합동 필살기 ${joint}번` : '합동 필살기는 아직 없습니다')); box.append(head);
+    all.sort((p, q) => q.best - p.best).forEach((q, n) => { // the best of the party stands on top
+      const d = el('div', 'mate2' + (q.me ? ' me' : '') + (q.best ? ' best' : '')), f = el('i', 'face'), b = el('div', 'bar2'), i = el('i'), y = dyeOf(q.h, q.c), m = el('div', 'won'), t = el('strong', '', q.n + (q.me ? ' (나)' : '')); d.style.setProperty('--i', n); faceAt(f, q.h); i.style.transform = `scaleX(${q.t[0] / top})`; if (y) i.style.background = hex(y.c); b.append(i);
+      for (const [name, ic] of q.won) { const w = el('span'); w.innerHTML = icon(ic); w.append(name); m.append(w); } const e = el('em'); if (q.best) { e.innerHTML = icon('crown'); e.append('최고의 영웅'); } d.append(f, t, e, b, el('small', '', `피해 ${fmt(q.t[0])}, 처치 ${q.t[1]}, 구조 ${q.t[2]}`), m); box.append(d);
+    });
   }
   // ---------------------------------------------------------------- quick words over a hero's head
   const words = new Map(), V = new THREE.Vector3(); let sayAt = 0; function said(peer, i) { const a = peer ? G.allies.find(q => q.peer === peer) : G.hero; if (!a) return; let w = words.get(peer); if (!w) { w = { e: el('div', 'say') }; words.set(peer, w); $('#tags').append(w.e); } w.e.textContent = SAYS[i]; w.e.className = 'say' + (i ? '' : ' hot') + (peer ? '' : ' me'); w.t = 3; w.a = a; w.e.hidden = false; w.e.style.animation = 'none'; void w.e.offsetWidth; w.e.style.animation = ''; if (peer) { sfx(i ? 'pick' : 'gate'); G.buzz('kill'); } if (!i && G.state === 'play') G.fx.ring(a.pos.x, a.pos.z, 3.4, 0xff7a5a, .7); }

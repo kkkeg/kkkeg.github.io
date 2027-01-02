@@ -18,6 +18,7 @@ import { wild } from './wild.js';
 import { gallery } from './gallery.js';
 import { sig, sigMul } from './sigs.js';
 import { shuffle, dateOf, dayNo } from './daily.js';
+import { duo } from './duo.js';
 import { TRICKS, ROOMS, KINDS_OF_ROOM, twoDoors, wavesFor, SHOP, price, LOOT } from './runs.js';
 import { Coop, nick, DUEL_OFF } from './coop.js';
 import { lobby } from './net.js';
@@ -42,20 +43,20 @@ if (store.get('ver', 0) < 5) { const t = store.get('tier', 0); if (t) store.set(
 const clock = s => `${s / 60 | 0}분 ${String(s % 60 | 0).padStart(2, '0')}초`;
 
 const G = {
-  sid: '', nm: '', lvI: clamp(store.get('level', 1) | 0, 0, LEVELS.length - 1), low: 1, buzz, kind: 'fight', doors: null, trick: null, tut: null, loot: 0, got: 0, rolls: 0, perks: store.get('perks', {}), daily: null, rule: null, tally: { d: 0, k: 0, r: 0, x: 0, t: 0, n: 0 }, mode: '', wild: false, perk(k) { return this.coop?.duel || this.tut || this.daily || this.mode ? 0 : clamp(this.perks[k] | 0, 0, 5); }, get deep() { return this.daily ? 1.1 : this.mode ? MODES[this.mode].deep(this.tier) : this.tier * .42; }, get lv() { return this.rule?.level || LEVELS[this.coop?.duel ? 1 : this.lvI]; },
+  sid: '', nm: '', lvI: clamp(store.get('level', 1) | 0, 0, LEVELS.length - 1), low: 1, buzz, kind: 'fight', doors: null, trick: null, tut: null, loot: 0, got: 0, rolls: 0, perks: store.get('perks', {}), daily: null, rule: null, tally: { d: 0, k: 0, r: 0, x: 0, t: 0, n: 0, b: 0, c: 0, s: 0, f: 0, j: 0 }, mode: '', wild: false, perk(k) { return this.coop?.duel || this.tut || this.daily || this.mode ? 0 : clamp(this.perks[k] | 0, 0, 5); }, get deep() { return this.daily ? 1.1 : this.mode ? MODES[this.mode].deep(this.tier) : this.tier * .42; }, get lv() { return this.rule?.level || LEVELS[this.coop?.duel ? 1 : this.lvI]; },
   state: 'load', cut: null, input: { x: 0, y: 0, hold: false }, enemies: [], shots: [], kits: [], later: [], allies: [], coop: null, eid: 0, scale: 1, tier: 0, tex: {}, t: 0, runT: 0, kills: 0, stopT: 0, shakeA: 0, roomI: 0, wave: 0, waveT: 0, pools: [], hits: 0, hitT: 0, kickA: 0,
   nearest(p, r) { let b = null, bd = r; for (const e of this.enemies) { if (e.st === 'die' || e.st === 'sleep' || e.st === 'rise') continue; const d = hypot(e.pos.x - p.x, e.pos.z - p.z) - e.rad; if (d < bd) { bd = d; b = e; } } return b; },
   stop(t) { if (!this.coop) this.stopT = max(this.stopT, t); }, shake(a) { if (!calm) this.shakeA = max(this.shakeA, a); },
   // punch of a blow: the lens jumps in, the screen glares, the count goes up
   kick(a) { if (!calm) this.kickA = max(this.kickA, a); }, glare(a) { if (calm) return; const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = a; void f.offsetWidth; f.style.transition = ''; f.style.opacity = 0; },
-  combo() { this.hits++; if (this.hits === 50 && !this.tut && !this.coop?.duel) { X.shelf.top('combo', 50); X.reach(); } this.hitT = 1.8; const c = $('#combo'); if (this.hits < 3) return; c.hidden = false; c.firstChild.textContent = this.hits; c.classList.toggle('hot', this.hits >= 20); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); },
+  combo() { this.hits++; this.tally.c = max(this.tally.c, this.hits); if (this.hits === 50 && !this.tut && !this.coop?.duel) { X.shelf.top('combo', 50); X.reach(); } this.hitT = 1.8; const c = $('#combo'); if (this.hits < 3) return; c.hidden = false; c.firstChild.textContent = this.hits; c.classList.toggle('hot', this.hits >= 20); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); },
   damage(e, n, from, kb = 3, big = false) {
     const lite = big === 'lite', dot = lite || big === 'dot'; if (dot) big = false;
     if (e.st === 'die' || e.st === 'sleep' || e.st === 'rise') return false; if (!dot) buzz(big ? 'big' : 'hit'); if (e.foe) return this.coop.strike(e, n, from, big); const weak = e.boss && e.soft; n = Math.round(n * (.92 + random() * .16) * (weak ? e.dazz ? 2 : 1.6 : 1) * sigMul(this.hero, e, lite || dot) * (e.boss ? this.hero.step('frost', [1, 1.15, 1.25, 1.35]) : 1)); const crit = !dot && this.hero.has('crit') && random() < this.hero.step('crit', [0, .15, .22, .3]) * (this.hero.raging && this.hero.combo('kill') ? 2 : 1); if (crit) n *= 2; if (e.plate > 0 && !dot) { n = max(1, Math.round(n * .4)); this.fx.burst(e.pos.x, 1.1, e.pos.z, 8, { c: 0xffd090, v: 6, s: .28 }); sfx('block'); } if (this.hero.has('frost') || (this.hero.chills && !(dot && !lite))) e.slow = this.hero.step('frost', [1.6, 1.6, 2.4, 3.2]);
     const dx = e.pos.x - from.x, dz = e.pos.z - from.z, d = hypot(dx, dz) || 1, hx = e.pos.x - dx / d * e.rad * .7, hz = e.pos.z - dz / d * e.rad * .7;
     if (dot) { this.fx.burst(hx, 1.2, hz, 4, { c: lite ? 0xbfe8ff : 0xff8a3a, v: 3, up: 3, g: 0, s: .34 }); this.say({ x: hx, z: hz, y: e.boss ? 2.4 : e.h }, n, lite ? '#cfeaff' : '#ffb070', .75); }
     else { this.fx.impact(hx, min(1.8, e.h * .5), hz, weak ? 0xffc23a : this.hero.slashC, big, dx / d, dz / d); e.pop = big ? 1.5 : 1; this.combo(); this.say({ x: hx, z: hz, y: e.boss ? 2.6 : e.h }, crit ? n + '!' : n, crit ? '#ff7ad0' : weak ? '#ffd24a' : big ? '#ffb04a' : '#ffffff', crit ? 1.75 : big || weak ? 1.55 : 1.05); }
-    if (!dot && e.boss && this.hero.has('nano')) this.hero.heal(this.hero.step('nano', [0, .5, .75, 1])); this.tally.d += min(n, max(0, e.hp)); if (e.net) { e.flash = 1; this.coop.wound(e, n, kb, dx / d, dz / d, this.hero.chills); } else this.wound(e, n, kb, dx / d, dz / d); return true;
+    if (!dot && e.boss && this.hero.has('nano')) this.hero.heal(this.hero.step('nano', [0, .5, .75, 1])); { const q = min(n, max(0, e.hp)); this.tally.d += q; if (e.boss) this.tally.b += q; } if (e.net) { e.flash = 1; this.coop.wound(e, n, kb, dx / d, dz / d, this.hero.chills); } else this.wound(e, n, kb, dx / d, dz / d); return true;
   },
   // the part that only the page running the monsters may do; `by` is the friend who struck, if any
   wound(e, n, kb, kx, kz, by = '') {
@@ -65,7 +66,7 @@ const G = {
   },
   fell(e) { this.kills++; if (!this.coop?.duel && !this.tut) this.loot += (e.boss ? 25 : e.elite ? 5 : 1) * LOOT[this.lvI] * (this.kind === 'supply' ? 3 : 1); if (e.boss) buzz('boss'); if (!this.tut) book(e.kind); sfx('kill'); const c = KINDS[e.kind]?.col ?? 0xff9a4a, { x, z } = e.pos; this.fx.boom(x, 1.1, z, c, e.boss ? 1.9 : e.elite ? 1.5 : .85); if (e.boss) { this.glare(.55); this.kick(.14); const H = min(6, e.h || 4); for (let i = 1; i < 10; i++) this.later.push({ t: i * .11, f: () => { const a = random() * 6.28, r = random() * 1.6; this.fx.impact(x + cos(a) * r, .5 + random() * H * .7, z + sin(a) * r, i % 2 ? c : 0xffe2a0, i % 3 === 0); this.shake(.35); } }); this.later.push({ t: 1.05, f: () => { this.fx.boom(x, 1.6, z, c, 2.8); this.glare(.4); sfx('rumble'); } }); } else this.kick(.03); },
   slain(e) {
-    const h = this.hero; this.tally.k++; if (!e.boss) buzz('kill'); if (h.has('sig') && !h.dead) this.later.push({ t: .1, f: () => sig(h, 'kill', e) }); if (h.has('nano') && !h.dead && !e.boss) { const n = h.step('nano', [0, 4, 6, 8]); h.heal(n); this.say(h.pos, '+' + n, '#8dffb0', .9); } if (h.has('blast') && !e.boss) this.later.push({ t: .14, f: () => { const nova = h.combo('nova'), R = h.step('blast', [0, 2.7, 3.1, 3.5]) * (nova ? 1.35 : 1), D = h.step('blast', [0, 26, 39, 52]) * (nova ? 1.5 : 1), C = nova ? 0x9fe8ff : 0xffa04a; this.fx.ring(e.pos.x, e.pos.z, R + .2, C, .35); this.fx.burst(e.pos.x, .8, e.pos.z, nova ? 26 : 16, { c: nova ? 0xd0f6ff : 0xffb050, v: 8, s: .35 }); for (const o of [...this.enemies]) if (o !== e && hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < R + o.rad) this.damage(o, D, e.pos, 5); } });
+    const h = this.hero; this.tally.k++; if (e.boss) this.tally.f++; if (!e.boss) buzz('kill'); if (h.has('sig') && !h.dead) this.later.push({ t: .1, f: () => sig(h, 'kill', e) }); if (h.has('nano') && !h.dead && !e.boss) { const n = h.step('nano', [0, 4, 6, 8]); h.heal(n); this.say(h.pos, '+' + n, '#8dffb0', .9); } if (h.has('blast') && !e.boss) this.later.push({ t: .14, f: () => { const nova = h.combo('nova'), R = h.step('blast', [0, 2.7, 3.1, 3.5]) * (nova ? 1.35 : 1), D = h.step('blast', [0, 26, 39, 52]) * (nova ? 1.5 : 1), C = nova ? 0x9fe8ff : 0xffa04a; this.fx.ring(e.pos.x, e.pos.z, R + .2, C, .35); this.fx.burst(e.pos.x, .8, e.pos.z, nova ? 26 : 16, { c: nova ? 0xd0f6ff : 0xffb050, v: 8, s: .35 }); for (const o of [...this.enemies]) if (o !== e && hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < R + o.rad) this.damage(o, D, e.pos, 5); } });
   },
   // ---- seen by everyone in a party: effects and hits that come from monsters
   get live() { return this.state === 'play' || (!!this.coop && this.state !== 'over' && this.state !== 'ended'); },
@@ -97,7 +98,7 @@ const G = {
     else { const m = new THREE.Mesh(F.geo.ball, new THREE.MeshBasicMaterial({ color: 0xfff2f6 })); m.scale.setScalar(.17); g.add(m, halo(o.c, 1.5, 1)); }
     g.position.set(o.x, o.y, o.z); g.rotation.y = o.yaw; this.scene.add(g); if (this.by) o.foe = this.by.foe; this.shots.push({ ...o, m: g, t: 0, hit: new Set() });
   },
-  special(h) { unleash(this, h, true); },
+  special(h) { unleash(this, h, true); D.cast(h); }, mate(a) { D.cast(a); },
   burn(x, z) { const m = new THREE.Mesh(this.fx.geo.ring, new THREE.MeshBasicMaterial({ map: this.burnTex, color: 0xff6a30, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.position.set(x, .03, z); m.scale.set(.7, 1, .7); this.fx.add(m, 1.8, k => { m.material.opacity = 1 - k; m.material.color.setRGB(1 - k * .9, .4 * (1 - k) ** 2, .16 * (1 - k) ** 3); }); },
   bound(p, r, hero) {
     const { W, D, gate, zmin, zmax } = this.room, X = W / 2 - r, zt = zmin ?? -D / 2 + r + .2; if (hero && gate?.isOpen && Math.abs(p.x) < 1.9 && p.z < zt + .5) { p.x = max(-1.7, min(1.7, p.x)); return; } p.x = max(-X, min(X, p.x)); p.z = max(zt, min(zmax ?? D / 2 - r, p.z));
@@ -159,8 +160,9 @@ function enter(i) {
   G.scale = [1, 1.05, 1.2, 1.15][i % 4] * up * (G.coop?.tough || 1); G.helped = 0; G.boss = !who ? null : who === 'tree' ? new Boss(G, 0, -8.2) : who === 'rust' ? new Rust(G, 0, -4) : new Lord(G, who, 0, -4); if (G.boss && G.wild) { dye({ id: who, c: G.boss.c }, 4); G.boss.name = '각성한 ' + G.boss.name; } if (G.boss) { G.boss.maxHp = G.boss.hp = Math.round(G.boss.maxHp * (who === 'sun' && !G.mode ? 1.08 : 1) * up * G.lv.hp * (G.coop?.boss || 1)); G.boss.id = ++G.eid; if (G.coop && !G.coop.host) { G.boss.net = true; G.boss.nx = G.boss.pos.x; G.boss.nz = G.boss.pos.z; G.boss.nyaw = 0; G.boss.id = -1; } G.enemies.push(G.boss); }
   rest(new Set([h.id, G.stage.boss, ...G.allies.map(a => a.id)]));
 }
-const tally = () => { G.tally = { d: 0, k: 0, r: 0, x: 0, t: 0, n: 0 }; };
+const tally = () => { G.tally = { d: 0, k: 0, r: 0, x: 0, t: 0, n: 0, b: 0, c: 0, s: 0, f: 0, j: 0 }; };
 // ---- the day's challenge, goals and colours: see extras.js
+const D = duo({ G, $, store, faceAt: (e, id) => faceAt(e, id) });
 const X = extras({ G, $, store, show, faceAt: (e, id) => faceAt(e, id), wearKit, recolor, painted: () => { const w = won(); return IDS.filter(k => (owned.has(k) || w.has(k)) && charReady(k)); }, tryOn(id) { setHero(id); const h = G.hero; h.reset(); h.looks(); h.pos.set(0, 0, 5); h.yaw = .35; h.c.mat.color.set(0xffffff); h.c.u.uGlow.value = 1; h.sword.visible = h.core.visible = true; }, start(p) {
   G.coop = null; G.tut = null; tutUI(); startAudio(); sfx('pick'); G.sid = G.nm = ''; G.tier = p.stage; wearKit(p.kit); G.kind = 'fight'; enter(0); $('#fade').classList.remove('on'); offer('첫 방에 가져갈 장비를 고르세요', () => roomIn());
 } });
@@ -664,7 +666,7 @@ const eyeable = () => { const b = G.boss; return b?.kind === 'sun' && b.rage && 
 function useEye() { if (!eyeable()) return; G.eyeAt = G.boss; G.buzz('special'); G.fx.pillar(G.hero.pos.x, G.hero.pos.z, 0x8fe8ff, 4); if (G.coop && !G.coop.host) G.coop.s.send(G.coop.s.hostPeer, 'eye'); else G.boss.dazzle(); }
 function eyeUI() { const on = eyeable(), e = $('#bEye'); if (e.hidden === on) { e.hidden = !on; if (on && G.eyeTold !== G.boss) { const b = G.eyeTold = G.boss; G.later.push({ t: 2.8, f: () => { if (G.boss === b && !b.eyed) G.toast('푸른 눈이 빛납니다', coarse ? '눈 버튼으로 갑옷을 여세요. 한 번만 됩니다' : 'F로 갑옷을 여세요. 한 번만 됩니다', 3200); } }); } } }
 function hud(dt) {
-  eyeUI();
+  eyeUI(); D.tick(dt);
   const cut = !!G.cut || G.state === 'equip'; if (cut !== wasCut) document.body.classList.toggle('cut', wasCut = cut);
   const h = G.hero; for (const n of nums) { if (n.t > 0) { n.t -= dt; n.y += dt * 1.6; tmp.set(n.x, n.y, n.z).project(cam); const q = min(1, n.t / .3), pop = 1 + max(0, n.t - .62) * 4; n.el.style.opacity = q; n.el.style.transform = `translate(${(tmp.x * .5 + .5) * W}px,${(-tmp.y * .5 + .5) * H}px) translate(-50%,-50%) scale(${n.s * pop})`; } else if (n.el.style.opacity !== '0') n.el.style.opacity = 0; }
   for (const a of G.allies) { tmp.set(a.pos.x, a.h + .55, a.pos.z).project(cam); const on = (G.state === 'play' || G.state === 'over') && !G.cut && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1; const many = G.allies.length > 1, tag = on && (!a.foe || many); a.tag.hidden = !tag; if (tag) { a.tag.style.transform = `translate(${(tmp.x * .5 + .5) * W}px,${(-tmp.y * .5 + .5) * H}px) translate(-50%,-100%)`; a.bar.style.setProperty('--h', a.hp / a.maxHp); const t = a.away > 1 ? '자리 비움' : a.dead && G.coop?.duel ? '쓰러짐' : a.dead && !a.foe ? a.help > 0 ? `구조 ${a.help}%` : '옆에 서서 구조' : ''; if (a.note.textContent !== t) a.note.textContent = t; } }

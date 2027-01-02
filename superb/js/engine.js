@@ -212,8 +212,8 @@ function start(f, id) {
 function tryMove(f) {
   const b = f.buf; if (!b || F.clock - b.t > .2) { f.buf = null; return; } const k = b.k, y = b.y, fw = b.x * f.d > 0; let id;
   if (k === 'g') { if (f.st === 'held') return; if (f.air || !f.mv.gr) { f.buf = null; return; } if (f.free || f.st === 'dash' || f.st === 'guard' && f.stun <= 0 || f.st === 'atk' && !f.landed && f.t < .14 && /^(j1|hv|low|up)$/.test(f.move.id)) { f.buf = null; start(f, 'gr'); } return; }
-  if (f.air) { if (f.st !== 'jump') return; if (k === 's') { f.buf = null; if (!f.dj && F.live) hop(f, b.x); return; } id = k === 'a' ? 'air' : k === 'b' ? 'air2' : null; if (!id) return; }
-  else if (k === 'u') { if (f.meter < 100) { f.buf = null; return; } id = 'su'; } else if (k === 's') id = y > 0 ? 'sg' : fw ? 'spf' : 'sp'; else if (k === 'b') id = y > 0 ? 'low' : 'hv'; else id = y > 0 ? 'up' : 'j1';
+  if (f.air) { if (f.st !== 'jump') return; if (k === 's') { f.buf = null; if (f.dj < 2 && F.live) hop(f, b.x); return; } id = k === 'a' ? 'air' : k === 'b' ? 'air2' : null; if (!id) return; }
+  else if (k === 'u') { if (f.meter < 100) { f.buf = null; return; } id = 'su'; } else if (k === 's') id = y > 0 ? 'sg' : fw ? 'spf' : 'sp'; else if (k === 'b') id = y > 0 ? 'up' : 'hv'; else id = y > 0 ? 'low' : 'j1';
   if (f.st === 'atk') {
     const m = f.move, open = f.landed && f.t > m.st + .02; if (!open) return; const lv = { j1: 1, j2: 1, j3: 2, low: 3, j4: 3, up: 3, hv: 3, sp: 4, spf: 4, sg: 4, su: 5 }, cur = m.id; if (cur === 'j4' && f.o.st === 'guard') return; if (id === 'j1') id = cur === 'j1' ? 'j2' : cur === 'j2' ? 'j3' : cur === 'j3' ? 'j4' : null; if (!id || !(lv[id] > lv[cur] || (id === 'j2' && cur === 'j1'))) return;
   } else if (!f.free && f.st !== 'dash' && f.st !== 'jump' && !(f.st === 'guard' && (f.stun <= 0 || f.perfect > 0))) return;
@@ -579,12 +579,14 @@ function stepFight(dt) {
 function stepParts(dt) { for (const p of F.parts) { p.life -= dt; const q = Math.exp(-p.drag * dt); p.vx *= q; p.vy = p.vy * q + p.gy * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.s = Math.max(0, p.s + p.grow * dt); p.rot += p.spin * dt; } F.parts = F.parts.filter(p => p.life > 0); }
 
 // ---- Camera and drawing ----
+const lift = f => f.st === 'jump' || f.st === 'atk' && /^air/.test(f.move?.id) ? Math.max(0, (f.vy < 0 ? f.vy * f.vy / 6300 : 0) - f.y - 235) * 1.4 : 0; // how far above one jump it is going
 function camera(dt, snap) {
+  F.up = snap ? 0 : (F.up || 0) + (Math.min(1, (lift(F.p[0]) + lift(F.p[1])) / 160) - (F.up || 0)) * (1 - Math.exp(-dt * 7));
   settle(dt); { const su = F.cine > 0 || F.p.some(f => f.move?.id === 'su') || F.ents.some(e => e.su) || F.slow < .5; F.focus += ((su ? 1 : 0) - F.focus) * (1 - Math.exp(-dt * (su ? 9 : 4))); }
   const cut = direct(dt), cam = F.cam; stage(cut); for (const f of F.p) if (f.v) f.v.orb = (f.v.orb || 0) + ((f.orb || 0) - (f.v.orb || 0)) * (1 - Math.exp(-dt * 7)); { const g = cut ? cut.r : 0; F.tilt = (F.tilt || 0) + (g - (F.tilt || 0)) * (1 - Math.exp(-dt * (cut ? 7 : 5))); if (calm) F.tilt = 0; tilt(); }
   if (cut) { if (cut.z > .9) F.focus += (1 - F.focus) * (1 - Math.exp(-dt * 12)); const hard = snap || cut.cut && Shot.cut !== cut.id, k = hard ? 1 : 1 - Math.exp(-dt * cut.k), lim = Math.max(0, STAGE_W + 170 - cut.w / 2); Shot.cut = cut.id; if (hard || cam.z < .02) cam.y = cut.y; cam.x += (clamp(cut.x, -lim, lim) - cam.x) * k; cam.w += (cut.w - cam.w) * k; cam.y += (cut.y - cam.y) * k; cam.z = hard ? cut.z : cam.z + (cut.z - cam.z) * k; return; } Shot.cut = ''; cam.z = snap || S.mode === 'select' || S.mode === 'title' ? 0 : (cam.z || 0) * Math.exp(-dt * 6);
   const [a, b] = F.p, asp = F.W / F.H, d = Math.abs(a.x - b.x); let w = clamp(d + 560, asp < 1 ? 700 : 940, 1560), x = (a.x + b.x) / 2; if (F.cine > 0) { w = asp < 1 ? 560 : 760; x = F.cineBy.x + F.cineBy.d * 60; } if (F.slow < .5) { w *= .82; }
-  w = Math.max(w, (Math.max((a.c.tall || 600) * a.scale, (b.c.tall || 600) * b.scale) + 85) * asp); const lim = Math.max(0, STAGE_W + 110 - w / 2); x = clamp(x, -lim, lim); const k = snap ? 1 : 1 - Math.exp(-dt * (F.cine > 0 ? 9 : 5)); F.cam.x += (x - F.cam.x) * k; F.cam.w += (w - F.cam.w) * k;
+  w = Math.max(w, (Math.max((a.c.tall || 600) * a.scale + lift(a), (b.c.tall || 600) * b.scale + lift(b)) + 85) * asp); const lim = Math.max(0, STAGE_W + 110 - w / 2); x = clamp(x, -lim, lim); const k = snap ? 1 : 1 - Math.exp(-dt * (F.cine > 0 || lift(a) + lift(b) > 0 ? 9 : 5)); F.cam.x += (x - F.cam.x) * k; F.cam.w += (w - F.cam.w) * k;
 }
 function drawBg(id, vw, vh, top, dim) {
   const t = GL.tex['bg_' + id]; if (!t) return; const wide = t.w > t.h, Z = F.cam.z || 0, V = mix(vh, Math.max(vh, 440), Z * .8), yb = mix(top + vh * 1.02, Math.max(top + vh * 1.02, V * .14), Z), h = Math.max(V * 1.16, (yb - top) * 1.02, (wide ? 0 : vw * .56)), w0 = h * t.w / t.h, w = wide ? Math.max(w0, vw * 1.3) : w0, H = wide ? w * t.h / t.w : h, cx = F.cam.x * .55, y = yb - H / 2; dim *= sheet(id); const c = [dim, dim, dim * 1.04], soft = Post.on && F.focus > .02 && GL.tex['bb_' + id];
@@ -601,7 +603,7 @@ function lamps() {
 }
 const seen = () => F.solo ? [F.solo] : F.p, drawShadows = () => { for (const f of seen()) if (!f.hide.all && !(f.bf && f.bf.k === 'cloak')) drawFighter(f, { shadow: 1, a: clamp(1 + f.y / 900, .35, 1) }); };
 function drawFight() {
-  const zoom = Math.min(.12, F.punch * .11), vw = F.cam.w * (1 - zoom), port = F.H > F.W, x = F.cam.x + clamp((F.px - F.cam.x) * zoom * 1.6, -vw * .1, vw * .1), [vh, top] = view(vw, x, (!port ? .88 : F.end ? .6 : .84) + zoom * .3); drawBg(F.bg, vw, vh, top, (.82 - F.dark * .5) * (1 - F.dim * .75)); weather(F.bg, 0, vw, vh, top);
+  const zoom = Math.min(.12, F.punch * .11), vw = F.cam.w * (1 - zoom), port = F.H > F.W, x = F.cam.x + clamp((F.px - F.cam.x) * zoom * 1.6, -vw * .1, vw * .1), [vh, top] = view(vw, x, (!port ? .88 : F.end ? .6 : .84) + .07 * (F.up || 0) + zoom * .3); drawBg(F.bg, vw, vh, top, (.82 - F.dark * .5) * (1 - F.dim * .75)); weather(F.bg, 0, vw, vh, top);
   GL.fx('smoke', x, 20, vw * 1.7, vh * .34, 0, LIGHT[CH[F.p[1].c.id].col], .12, 1); 
   for (const f of seen()) { const k = clamp(1 + f.y / 600, .4, 1); GL.fx('glow', f.x, 4, (f.c.w * 5.4) * k, 74 * k, 0, [0, 0, 0], Solid.on ? .7 : .95); }
   for (const e of F.ents) if (e.star) { const q = Math.min(1, e.t / .3), a = e.t > .3 ? 1 - (e.t - .3) / .32 : q, R = 230 * q; for (let i = 0; i < 5; i++) { const p = i * TAU * 2 / 5 - Math.PI / 2 + e.t, r = p + TAU * 2 / 5; GL.line(e.x + Math.cos(p) * R, -190 + Math.sin(p) * R, e.x + Math.cos(r) * R, -190 + Math.sin(r) * R, 40, LIGHT.red, a); GL.line(e.x + Math.cos(p) * R, -190 + Math.sin(p) * R, e.x + Math.cos(r) * R, -190 + Math.sin(r) * R, 12, LIGHT.white, a); } GL.fx('ring', e.x, -190, R * 2.5, R * 2.5, 0, LIGHT.red, a, 1); } else if (e.spike) { const u = clamp(e.t / .07, 0, 1) * clamp((e.life - e.t) / .22, 0, 1), h = e.spike; GL.fx('glow', e.x, -h * .4 * u, 260, h * 1.2, 0, LIGHT.red, .5 * u, 1); if (u > 0) GL.img('pillar', e.x + 10, 14 + h * (1 - u) * .9, h * .42, h * 1.05, { py: 1, tint: [1.5, 1.35, 1.5], a: Math.min(1, u * 1.5) }); }
@@ -679,8 +681,8 @@ function mirrors() {
 }
 const walled = e => e.beam && !e.su && F.ents.some(w => w.wall && w.by !== e.by && (w.x - e.x) * (w.x - w.by.x) <= 0 && (w.x - e.x) * (e.by.o.x - e.x) > 0);
 // The second jump, in the air, with the special button.
-function hop(f, x) { f.dj = 1; f.set('jump'); f.vy = -1150; f.vx = (x || 0) * 430 * f.c.speed * pace(f); f.inv = Math.max(f.inv, .1); sfx('jump'); sfx('whoosh'); airRing(f.x, f.y); }
-function airRing(x, y) { part('ring', x, y, 0, 0, .32, 90, LIGHT.cyan, { h: .25, grow: 900 }); burst(x, y, 10, LIGHT.white, 380); for (let i = 0; i < 5; i++) part('smoke', x + rnd(-50, 50), y, rnd(-160, 160), rnd(40, 160), .35, 60, [.7, .85, 1], { add: 0, grow: 120, a: .35 }); }
+function hop(f, x) { f.dj++; f.set('jump'); f.vy = f.dj > 1 ? -1060 : -1150; f.vx = (x || 0) * 430 * f.c.speed * pace(f); f.inv = Math.max(f.inv, .1); sfx('jump'); sfx('whoosh'); airRing(f.x, f.y, f.dj > 1 ? LIGHT.gold : LIGHT.cyan); }
+function airRing(x, y, c = LIGHT.cyan) { part('ring', x, y, 0, 0, .32, 90, c, { h: .25, grow: 900 }); burst(x, y, 10, LIGHT.white, 380); for (let i = 0; i < 5; i++) part('smoke', x + rnd(-50, 50), y, rnd(-160, 160), rnd(40, 160), .35, 60, [.7, .85, 1], { add: 0, grow: 120, a: .35 }); }
 function spell(f, dt) { // what is still at work on a fighter
   const o = f.o; f.cdS = Math.max(0, f.cdS - dt); if (f.bf) { const k = f.bf.k; if (k === 'regen') heal(f, 17 * dt); if (k === 'lava' && F.live && o.inv <= 0 && o.y > -220 && Math.abs(o.x - f.x) < f.c.w + o.c.w + 60) { o.hp = Math.max(1, o.hp - 26 * dt); o.hit = Math.max(o.hit, .25); } if ((f.bf.t -= dt) <= 0) f.bf = null; }
   if (f.cs) { if (f.cs.k === 'curse' && F.live) f.hp = Math.max(1, f.hp - 15 * dt); if ((f.cs.t -= dt) <= 0) f.cs = null; }

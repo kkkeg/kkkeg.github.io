@@ -74,7 +74,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #pad{pointer-events:auto;position:absolute;left:16px;bottom:26px;width:150px;height:150px;border-radius:50%;background:#1d1129aa;box-shadow:inset 0 0 0 3px #fff6ea55;touch-action:none;display:grid;place-items:center}#nub{width:62px;height:62px;border-radius:50%;background:var(--ink);opacity:.85;pointer-events:none}
 .btn{pointer-events:auto;position:absolute;width:70px;height:70px;border-radius:50%;font:400 20px/1 "Black Han Sans",sans-serif;touch-action:none;box-shadow:inset 0 -6px 0 #0005}.btn:active{filter:brightness(1.4);transform:scale(.94)}
 #bA{right:166px;bottom:22px;background:#2f6ce0}#bB{right:88px;bottom:42px;background:var(--red)}#bS{right:12px;bottom:78px;background:#7d2fc0}#bG{right:120px;bottom:118px;width:62px;height:62px;background:#36708a;font-size:18px}#bU{right:36px;bottom:158px;width:66px;height:66px;background:#3a2b4a;color:#a99bb5;font-size:17px;line-height:1.05}
-#bT{right:134px;bottom:207px;width:58px;height:58px;background:#8a5a1f;font-size:17px}#bT[hidden]{display:none}#sgT,.dn{position:absolute;left:0;right:0;bottom:9px;font:700 10px/1 sans-serif;color:#ffe08a;pointer-events:none}#sgT.cool{color:#cbb6de}#bU.ready{background:var(--gold);color:#2a1600;animation:fl .4s infinite alternate}
+#bT{right:134px;bottom:207px;width:58px;height:58px;background:#8a5a1f;font-size:17px}#bT[hidden]{display:none}#sgT,.dn{position:absolute;left:0;right:0;bottom:9px;font:700 10px/1 sans-serif;color:#ffe08a;pointer-events:none}#fwT{bottom:auto;top:10px}#fwT i{display:inline-block;width:8px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}#fwT.l i{transform:scaleX(-1)}#sgT.cool{color:#cbb6de}#bU.ready{background:var(--gold);color:#2a1600;animation:fl .4s infinite alternate}
 .touch .sg{bottom:auto;top:86px;height:12px;width:32vw}.touch .tag{top:112px;font-size:20px}
 @media(orientation:portrait){.touch .playing #game{height:62%}.touch .playing #deck{height:38%;background:var(--bg)}.touch #pad{bottom:max(26px,calc(19vh - 90px))}.touch #deck{--l:max(0px,calc(19vh - 130px))}.touch .btn{margin-bottom:var(--l)}.touch #big{inset:24% 0 auto}.touch #cutin{inset:auto 0 41%;height:13%}.touch .playing #lbox{bottom:38%}.touch #who1{bottom:46%;max-width:80vw}.touch #cutName{position:absolute;bottom:14%;left:16px;font-size:44px}.touch .r #cutName{left:auto;right:16px}.touch .combo{top:19%}.touch .combo b{font-size:54px}}
 
@@ -110,7 +110,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   <div id="ping"></div><div id="note" role="status" hidden></div>
   <div id="big" class="f" role="status" hidden></div>
 </div>
-<div id="deck"><div id="pad"><div id="nub"></div></div><button class="btn" id="bG">방어</button><button class="btn" id="bA">약<small class="dn">▼ 띄우기</small></button><button class="btn" id="bT">잡기</button><button class="btn" id="bB">강<small class="dn">▼ 옆차기</small></button><button class="btn" id="bS">필살<small id="sgT">▼ 고유기</small></button><button class="btn" id="bU">초<br>필살</button></div>
+<div id="deck"><div id="pad"><div id="nub"></div></div><button class="btn" id="bG">방어</button><button class="btn" id="bA">약<small class="dn">▼ 옆차기</small></button><button class="btn" id="bT">잡기</button><button class="btn" id="bB">강<small class="dn">▼ 띄우기</small></button><button class="btn" id="bS">필살<small id="fwT" class="dn"><i></i> 앞필살</small><small id="sgT">▼ 고유기</small></button><button class="btn" id="bU">초<br>필살</button></div>
 
 <section id="title" hidden>
   <div><h1>초강철 B 마왕 대격투</h1><p>서른한 캐릭터가 맞붙는 1대1 대전 격투. 하나를 골라 매번 달라지는 여덟 상대를 모두 쓰러뜨리세요.</p></div>
@@ -127,7 +127,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   <h2>친구와 대전</h2>
   <div id="oMenu"><button class="go net" id="oMake">방 만들기</button><form id="oForm"><label for="oInput">초대받은 방 번호</label><div class="row"><input id="oInput" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="6자리"><button class="go">들어가기</button></div></form></div>
   <div id="oRoom" hidden><div>방 번호</div><div id="oCode" class="f"></div><div class="row"><button class="go net" id="oInvite">친구 초대하기</button><button class="alt" id="oCancel">방 닫기</button></div></div>
-  <p id="oText" role="status"></p><button class="alt" id="oBack">처음 화면</button><small id="oVer">파일 버전 41 (두 폰이 같아야 합니다)</small>
+  <p id="oText" role="status"></p><button class="alt" id="oBack">처음 화면</button><small id="oVer">파일 버전 42 (두 폰이 같아야 합니다)</small>
 </section>
 <section id="result" class="sheet" hidden><h2 id="rHead"></h2><p id="rText"></p><div class="row"><button class="go" id="rGo"></button><button class="alt" id="rAlt">캐릭터 변경</button><button class="alt" id="rHome">처음 화면</button></div></section>
 <div id="load"><h2>마왕 대격투</h2><div><b id="loadBar"></b></div><div id="loadText">경기장을 준비하는 중입니다</div></div>

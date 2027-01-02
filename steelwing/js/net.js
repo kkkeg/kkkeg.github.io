@@ -18,7 +18,7 @@ export class Session {
   tick(dt) {
     if (this.closed) return; this.t += dt; const me = this.me, acks = {};
     for (const p of this.room.peers()) {
-      if (p.sameTab || p.kind !== 'viewer') continue; const d = p.presence; if (d?.bye) { this.seen.delete(p.peer); continue; } if (!d || typeof d.b !== 'number') continue;
+      if (p.sameTab || p.kind !== 'viewer') continue; const d = p.presence; if (d?.bye) { if (p.peer === this.hostPeer) this.bye = true; this.seen.delete(p.peer); continue; } if (!d || typeof d.b !== 'number') continue;
       let s = this.seen.get(p.peer); const ev = Array.isArray(d.e) ? d.e : [];
       if (!s) { s = { peer: p.peer, last: ev.reduce((m, e) => Math.max(m, +e?.[0] || 0), 0), quiet: 0, beat: -1 }; this.seen.set(p.peer, s); }
       s.quiet += dt; s.d = d; if (d.b !== s.beat) { s.beat = d.b; s.quiet = 0; s.fresh = true; }

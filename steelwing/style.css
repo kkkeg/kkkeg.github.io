@@ -181,3 +181,4 @@ body.two #toast { top: 56%; }
 #top #bKeep[hidden] { display: none; }
 @media (max-height: 420px) { #leave .panel { width: min(100%, 560px); padding-block: 12px; } #leave h2 { font-size: 22px; } #leaveRow { gap: 7px; } #leaveName, #leave button { min-height: 42px; padding-block: 4px; } }
 #leaveName { background: #fff; color: #1c2932; font: 18px/1.2 inherit; font-size: 18px; }
+#bTake { font-size: 20px; padding-inline: 8px; white-space: nowrap; }

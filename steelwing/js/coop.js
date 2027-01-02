@@ -20,6 +20,12 @@ import { LEVELS } from './options.js';
 export const nick = s => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim().slice(0, 10) || '친구';
 export const DUEL_OFF = new Set(['bolt', 'blast', 'nano', 'orbit', 'drone', 'trail', 'mine', 'crit', 'phoenix']), ARENA = [0, 1, 3, 2, 0];
 
+// A monster that only followed the host's copy starts to think for itself: whatever it was doing is dropped, it takes a breath.
+function free(e) {
+  if (!e.net) return; e.net = false; if (e.st === 'die') return; if (!e.boss) { e.maxHp = max(e.maxHp, e.hp); e.cd = .9 + random(); if (e.st !== 'rise') { e.st = 'stun'; e.stT = .5; } return; }
+  e.kits = min(3, Math.floor(e.hp / e.maxHp * 4)); e.slow = 0; if (e.st === 'sleep') { if (!e.G.cut) e.wake(); return; } e.st = 'rest'; e.stT = 1; e.soft = e.did = e.q = 0; if (e.kind === 'tree') e.tired = 0;
+}
+
 class Ally extends Hero {
   constructor(G, id, peer, name, foe) {
     super(G, id); Object.assign(this, { peer, name, foe, rad: .5, h: this.K.h, kind: 'foe', st: 'move', actN: -1, nx: 0, nz: 0, nyaw: 0, nvx: 0, nvz: 0, age: 0 }); G.scene.add(this.c.root); this.ringM.material.color.set(foe ? 0xff4a30 : 0x58e08a);
@@ -56,7 +62,7 @@ class Ally extends Hero {
 
 export class Coop {
   constructor(G, X, room, hostPeer, mode, name) {
-    Object.assign(this, { G, X, mode, duel: mode === 'duel', name, run: 0, pn: 0, k: 0, ph: 'lobby', go: 0, score: {}, allies: [], vol: [], kid: 0, eid: 0, winner: '' }); const s = this.s = new Session(room, hostPeer); this.host = !hostPeer; s.onEvent = (...a) => this.event(...a); G.allies = this.allies; G.tier = 0;
+    Object.assign(this, { G, X, mode, duel: mode === 'duel', name, run: 0, pn: 0, k: 0, ph: 'lobby', go: 0, score: {}, allies: [], vol: [], kid: 0, eid: 0, winner: '', gen: 0, heirs: [], gap: 0 }); const s = this.s = new Session(room, hostPeer); this.host = !hostPeer; s.onEvent = (...a) => this.event(...a); G.allies = this.allies; G.tier = 0;
   }
   get max() { return this.duel ? 2 : 4; }
   get size() { return (this.host ? this.admit().length : this.s.friends().length) + 1; }
@@ -78,10 +84,10 @@ export class Coop {
     if (this.ph !== 'lobby') this.sids = undefined; else if (!this.sids || (this.sidT -= dt) <= 0) { this.sidT = 3; this.sids = this.duel ? [] : this.X.sids(); } // the parties this phone has a save of
     if (!this.duel && this.host && document.activeElement?.id === 'saveName') h.inv = max(h.inv, .4); // typing a name in the middle of a fight
     s.state.s = [h.pos.x * 100 | 0, h.pos.z * 100 | 0, atan2(sin(h.yaw), cos(h.yaw)) * 100 | 0, h.vel.x * 100 | 0, h.vel.z * 100 | 0, h.act, h.actN, Math.ceil(h.hp), h.maxHp, (h.dead ? 1 : 0) | (h.inv > 0 ? 2 : 0) | (h.guard <= 0 ? 4 : 0), h.downT / 2.5 * 100 | 0];
-    if (this.host) this.paint();
-    if (this.host) s.state.w = { u: this.run, x: this.skins, p: this.ph, q: this.admit(), r: G.roomI, t: G.tier, d: G.lvI, k: RK.indexOf(G.kind), o: G.doors ? G.doors.map(q => RK.indexOf(q.k)) : [], n: this.pn, g: this.go, c: G.cleared ? 1 : 0, z: this.started || 1, y: this.keep ? 1 : 0, i: this.sid, nm: this.nm, l: this.kit || 0, j: this.skip ? 1 : 0, s: this.score, v: this.winner, e: this.ph === 'lobby' || this.duel ? [] : G.enemies.map(e => [e.id, KN.indexOf(e.kind) + (e.elite ? CAP : 0), e.pos.x * 100 | 0, e.pos.z * 100 | 0, atan2(sin(e.yaw), cos(e.yaw)) * 100 | 0, ST.indexOf(e.st), e.pack()]) };
-    if (s.state.z && !document.hidden) s.state.z = 0; s.tick(dt); if (s.closed) return; const fr = s.friends();
-    if (!this.host) { const o = s.seen.get(s.hostPeer); this.hostGone = (this.hostGone || 0) + dt; if (o && fr.includes(o)) this.hostGone = 0; const w = o?.d?.w; if (w && Array.isArray(w.q)) { this.party = [s.hostPeer, ...w.q]; this.out = w.q.includes(s.me) ? 0 : (this.out || 0) + dt; if (this.out > 4 || (this.out && !this.run && w.u)) return this.X.leave(w.u ? '이미 시작한 방입니다' : '방이 가득 찼습니다'); } if (this.hostGone > (this.joined ? .5 : 6)) return this.X.leave(this.joined ? '방장이 방을 나갔습니다' : '방장과 연결하지 못했습니다'); if (o) this.joined = true; }
+    if (this.host) { this.paint(); s.room.heirs = this.admit(); }
+    if (this.host) s.state.w = { h: this.gen, f: G.wave, u: this.run, x: this.skins, p: this.ph, q: this.admit(), r: G.roomI, t: G.tier, d: G.lvI, k: RK.indexOf(G.kind), o: G.doors ? G.doors.map(q => RK.indexOf(q.k)) : [], n: this.pn, g: G.state === 'fade' ? 2 : this.go, c: G.cleared ? 1 : 0, z: this.started || 1, y: this.keep ? 1 : 0, i: this.sid, nm: this.nm, l: this.kit || 0, j: this.skip ? 1 : 0, s: this.score, v: this.winner, e: this.ph === 'lobby' || this.duel ? [] : G.enemies.map(e => [e.id, KN.indexOf(e.kind) + (e.elite ? CAP : 0), e.pos.x * 100 | 0, e.pos.z * 100 | 0, atan2(sin(e.yaw), cos(e.yaw)) * 100 | 0, ST.indexOf(e.st), e.pack()]) };
+    if (s.state.z && !document.hidden) s.state.z = 0; s.tick(dt); if (s.closed) return; const fr = s.friends(); if (!this.duel) this.claims(fr);
+    if (!this.host) { const o = s.seen.get(s.hostPeer); this.hostGone = (this.hostGone || 0) + dt; if (o && fr.includes(o)) this.hostGone = 0; const w = o?.d?.w; if (w && Array.isArray(w.q)) { this.party = [s.hostPeer, ...w.q]; this.out = w.q.includes(s.me) ? 0 : (this.out || 0) + dt; if (this.out > 4 || (this.out && !this.run && w.u)) return this.X.leave(w.u ? '이미 시작한 방입니다' : '방이 가득 찼습니다'); } if (this.duel || !this.joined) { if (this.hostGone > (this.joined ? .5 : 6)) return this.X.leave(this.joined ? '방장이 방을 나갔습니다' : '방장과 연결하지 못했습니다'); } else if (this.orphan(o, fr, dt)) return; if (o) this.joined = true; }
     dye(h, this.skin(s.me)); for (const a of this.allies) a.wear(this.skin(a.peer));
     if (this.ph !== 'lobby') {
       for (const a of [...this.allies]) if (!fr.some(f => f.peer === a.peer)) { this.allies.splice(this.allies.indexOf(a), 1); G.enemies = G.enemies.filter(e => e !== a); a.remove(); G.toast(`${a.name} 님이 나갔습니다`, this.duel ? '' : '남은 사람끼리 이어갑니다'); if (this.duel) return this.X.leave(`${a.name} 님이 나갔습니다`); }
@@ -89,6 +95,31 @@ export class Coop {
       if (this.host) this.lead(dt); else this.follow(s.seen.get(s.hostPeer)?.d?.w, dt);
       if (!this.duel) this.rescue(dt);
     } else if (!this.host) this.follow(s.seen.get(s.hostPeer)?.d?.w, dt);
+  }
+  // ---- the host has gone: the party goes on. Everybody keeps the same list of who comes next, made while the host was still
+  // there, so nobody has to ask: the first of them becomes the host, the others look for that page.
+  orphan(o, fr, dt) {
+    const s = this.s, now = performance.now(); if (o && o.d?.b !== this.hostBeat) { this.hostBeat = o.d.b; this.heardAt = now; } const quiet = (now - (this.heardAt ||= now)) / 1000, here = o && fr.includes(o), missed = s.room.missed ?? 2, shut = o && (o.d?.z === 2 ? quiet > 12 : quiet > 60 && this.run && missed > 1); /* missed: the server answers this phone, but the host does not, so it is not this phone that is cut off */ if (here && o.quiet < 1 && !o.d.z) { this.heirs = (this.party || []).filter(p => p !== s.hostPeer && (p === s.me || fr.some(f => f.peer === p && !s.away(f)))); this.last = o.d.w || this.last; this.hostName = o.d.i?.n; } s.room.heirs = this.heirs;
+    if (!(this.hostGone > .5 || shut)) { this.gap = this.gapAt = 0; if (here && o.quiet < 1) this.woke = 0; return false; } this.gapAt ||= now; this.gap = (now - this.gapAt) / 1000 + .01; const n = this.heirs.indexOf(s.me), rank = n >= 0 ? n : this.heirs.length + max(0, (this.party || []).indexOf(s.me) - 1); if (this.gap > rank * 14 + (this.woke || 0)) { this.take(); return true; } return false;
+  }
+  get next() { return !this.host && !this.duel && this.heirs[0] === this.s.me && (this.s.room.missed ?? 1) > 0; }
+  // this page becomes the host, from the last thing the old one said
+  take() {
+    if (this.host || this.duel) return; const s = this.s, G = this.G, old = s.hostPeer, bye = s.bye || s.room.bye, w = this.last || {}, fr = s.friends(), who = nick(s.seen.get(old)?.d?.i?.n || this.hostName), all = [s.me, ...(this.party || []).filter(p => p !== s.me)], ids = p => p === s.me ? G.hero.id : s.seen.get(p)?.d?.i?.h;
+    this.skinOf = new Map(all.map(p => [p, { h: ids(p), i: this.skin(p) }])); this.host = true; s.hostPeer = ''; this.gen = num(w.h, 0) + 1; this.gap = this.hostGone = 0; s.room.claim?.(); this.party = all; this.adm = all.filter(p => p !== s.me && (p === old ? !bye : fr.some(f => f.peer === p)));
+    if (this.run) {
+      this.started = clamp(this.adm.filter(p => p !== old).length + 1, 1, 4); this.pn = max(num(w.n, 0), this.want || 0); this.sid = this.sid || String(w.i || ''); this.kit = 0; this.winner = ''; const same = r0(w) === G.roomI, late = G.state === 'pick' || G.state === 'wait' || G.state === 'equip';
+      this.ph = w.p === 'won' || w.p === 'lost' ? w.p : late ? 'pick' : 'play'; if (this.k > this.pn) this.pn = this.k; this.go = this.ph === 'play' && G.cleared && num(w.g, 0) ? 1 : 0; G.wave = same ? num(w.f ?? 99, 0, 99) | 0 : 0; G.waveT = .9; G.pickT = G.cleared && this.ph === 'play' && !this.go ? 1 : 0;
+      if (this.go && !G.doors && !G.room.gate?.isOpen) this.X.openGate(); if (same && !G.boss && !G.cleared && RK[w.k]) G.kind = RK[w.k]; G.eid = max(G.eid | 0, 0, ...G.enemies.map(e => +e.id || 0), ...G.kits.map(k => +k.id || 0)) + 1; G.enemies.forEach(free); if (G.boss) { if (G.boss.id < 0) G.boss.id = ++G.eid; G.helped = G.boss.hp < G.boss.maxHp * .4 ? 2 : G.boss.hp < G.boss.maxHp * .75 ? 1 : 0; } G.hero.inv = max(G.hero.inv, 1.5);
+    }
+    this.X.heir('', who, this.adm.some(p => p !== old));
+  }
+  // somebody else says they are the host now: they win if they took over later than the one this page knows
+  claims(fr) {
+    const s = this.s, me = s.me; for (const f of fr) { const w = f.d?.w, g = w && typeof w === 'object' ? num(w.h, 0, 1e4) : 0; if (!g || f.peer === s.hostPeer || !(g > this.gen || (g === this.gen && this.host && f.peer < me)) || (!this.host && this.party && !this.party.includes(f.peer)) || (Array.isArray(w.q) && !w.q.includes(me))) continue; this.yield(f, g); return; }
+  }
+  yield(f, g) {
+    const s = this.s, G = this.G, was = this.host; this.gen = g; s.hostPeer = f.peer; s.bye = s.room.bye = false; this.hostGone = this.gap = 0; this.joined = true; this.out = 0; this.last = f.d.w; if (was) { this.host = false; s.state.w = null; this.want = this.pn; this.rm = G.roomI; this.pick0 = true; G.enemies.forEach(e => { if (!e.foe) { e.net = true; e.nx = e.pos.x; e.nz = e.pos.z; e.nyaw = e.yaw; } }); for (const q of G.shots) if (!q.own) q.dead = true; } G.hero.inv = max(G.hero.inv, 1.5); this.X.heir(nick(f.d.i?.n), '', true);
   }
   // ---- colours: who wears which, kept for as long as they stay with the same hero. The host decides, so all see the same.
   paint() {
@@ -99,20 +130,21 @@ export class Coop {
   }
   skin(p) { const w = this.host ? null : this.s.seen.get(this.s.hostPeer)?.d?.w, a = this.host ? this.skins : w?.x, q = this.host ? [this.s.me, ...this.admit()] : [this.s.hostPeer, ...(Array.isArray(w?.q) ? w.q : [])], i = Array.isArray(a) ? a[q.indexOf(p)] : 0; return i === 1 || i === 2 || i === 3 ? i : 0; }
   // The fight stands still while the host, whose page moves the monsters, or the opponent in a duel is in another app.
-  get held() { if (this.ph === 'lobby') return ''; if (this.duel) { const a = this.allies[0]; return a?.away > .5 ? a.name : ''; } if (this.host) return ''; const o = this.s.seen.get(this.s.hostPeer); return o && this.s.away(o) ? nick(o.d?.i?.n) : ''; }
+  get held() { if (this.ph === 'lobby') return ''; if (this.duel) { const a = this.allies[0]; return a?.away > .5 ? a.name : ''; } if (this.host) return ''; const o = this.s.seen.get(this.s.hostPeer); if (o && o.d?.i) this.hostName = o.d.i.n; return this.gap > 0 ? '새 방장' : o && this.s.away(o) ? nick(o.d?.i?.n) : ''; }
   // this page goes out of sight, or comes back
-  sleep(hidden) { this.s.sleep(hidden ? 1 : 0); if (hidden || this.ph === 'lobby') return; const G = this.G; G.hero.inv = max(G.hero.inv, 2); if (!this.host) for (const q of G.shots) q.dead = true; }
+  sleep(hidden) { this.s.sleep(hidden ? 1 : 0); if (hidden || this.ph === 'lobby') return; const G = this.G; G.hero.inv = max(G.hero.inv, 2); this.woke = 14; this.heardAt = performance.now(); /* a friend may have become the host meanwhile: look for that first */ if (!this.host) for (const q of G.shots) q.dead = true; }
   rescue(dt) { // a fallen hero gets up when a friend stands next to them
     const h = this.G.hero; if (!h.dead || this.G.state !== 'play') return; const near = this.allies.some(a => !a.dead && !a.away && hypot(a.pos.x - h.pos.x, a.pos.z - h.pos.z) < 2); h.downT = max(0, h.downT + (near ? dt : -dt * .5)); if (h.downT >= 2.5) h.revive();
   }
   down() { }
   // ---- host
+  trim() { const fr = this.s.friends(); this.adm = this.admit().filter(p => fr.some(f => f.peer === p)); } // those who left are not counted in the next stage
   start(tier = 0, keep = false, nm = '') {
-    if (!keep) this.nm = nm; this.started = this.size; this.party = [this.s.me, ...this.admit()]; if (!keep) this.score = {}; this.keep = keep; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.kit = 0; this.skip = false; if (!keep || !this.sid) this.sid = random().toString(36).slice(2, 8); this.fresh(tier, keep); this.stage(this.duel ? ARENA[0] : 0); this.pickHero = keep && !this.duel; this.ask();
+    if (!keep) this.nm = nm; this.trim(); this.started = this.size; this.party = [this.s.me, ...this.admit()]; if (!keep) this.score = {}; this.keep = keep; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.kit = 0; this.skip = false; if (!keep || !this.sid) this.sid = random().toString(36).slice(2, 8); this.fresh(tier, keep); this.stage(this.duel ? ARENA[0] : 0); this.pickHero = keep && !this.duel; this.ask();
   }
   // go on from the party's save: everyone puts their own kit back on
   load(r) {
-    if (!r) return; this.nm = r.name || ''; this.started = this.size; this.party = [this.s.me, ...this.admit()]; this.score = {}; this.keep = false; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.sid = r.key; this.kit = max(1, r.mods.reduce((a, m) => a + (r.lvl?.[m] || 1), 0) + (+r.boost || 0)); this.skip = !r.pick; this.G.tier = r.tier; this.X.wearKit(r); this.stage(r.room); this.pickHero = true; this.ask();
+    if (!r) return; this.nm = r.name || ''; this.trim(); this.started = this.size; this.party = [this.s.me, ...this.admit()]; this.score = {}; this.keep = false; this.run++; this.pn++; this.ph = 'pick'; this.go = 0; this.winner = ''; this.sid = r.key; this.kit = max(1, r.mods.reduce((a, m) => a + (r.lvl?.[m] || 1), 0) + (+r.boost || 0)); this.skip = !r.pick; this.G.tier = r.tier; this.X.wearKit(r); this.stage(r.room); this.pickHero = true; this.ask();
   }
   fresh(tier, keep) { if (!keep) this.X.plain(); const G = this.G, h = G.hero; G.tier = tier; G.fresh = []; if (!keep) { h.reset(); h.looks(); G.kills = 0; G.runT = 0; G.offered = new Set(); this.X.fresh(); } else { h.dead = false; h.hp = h.maxHp; } }
   stage(i) { // enter a room and take a place beside (or across from) the others

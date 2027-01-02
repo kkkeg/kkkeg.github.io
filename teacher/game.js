@@ -13,6 +13,7 @@ const TELL = {
   wrong: .05, // 친구가 나를 억울하게 이를 확률 (그러면 그 친구가 복도로!)
   perfect: 50, // 완전범죄 보너스 점수
 };
+C.PREP_TIME = 5; // 판 시작 전에 화면 각도를 맞추는 시간 (초)
 C.BADGES.push({ id: 'detective', name: '명탐정', emoji: '🕵️', desc: '진짜 범인 이르기', goal: 5, reward: 150 });
 
 /* ───────── 난이도: '보통'이 로블록스 파일과 같은 값 ───────── */
@@ -226,7 +227,7 @@ function pose(s, dt) {
 /* ───────── 게임 진행 (로블록스 GameServer 와 같은 규칙) ───────── */
 const NAMES = ['콩떡이', '번개맨', '두부', '초코', '감자왕', '별사탕', '말랑이'];
 const SHIRTS = ['#f97316', '#22b573', '#ec4899', '#eab308', '#8b5cf6', '#14b8a6', '#ef5350'], HAIR = ['#3a2a25', '#6b4226', '#22222c', '#8a5a34'];
-let lastLesson = null, lesson = C.CLASSES[0], smoke = false, smokeLeft = 0, final = false, dancers = 0, beat = 0, beatT = 0, stepT = 0;
+let prep = 0, lastLesson = null, lesson = C.CLASSES[0], smoke = false, smokeLeft = 0, final = false, dancers = 0, beat = 0, beatT = 0, stepT = 0;
 let me, students = [], phase = 'Menu', left = 0, clock = 0, snacks = [], snackT = 0, held = null, paused = false;
 const keys = {}, stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
 
@@ -470,7 +471,7 @@ const faceHTML = '<i class="face"><u></u><em></em><em></em></i>';
 function face(el, s) { el.querySelector('.face').style.setProperty('--hair', s.hair); el.style.setProperty('--shirt', s.shirt); }
 function drawTell() {
   const on = !!(tell && tell.open && !me.told && !me.detained && phase === 'Playing');
-  $('tell').hidden = !on; $('acts').hidden = on; $('pot').hidden = on; if (!on) return;
+  $('tell').hidden = !on; $('acts').hidden = $('pot').hidden = on || prep > 0; if (!on) return;
   [...$('suspects').children].forEach((b, i) => {
     const s = me.suspects[i]; b.hidden = !s; if (!s) return;
     face(b, s); b.querySelector('span').textContent = s.detained ? '복도로!' : s.name; b.disabled = s.detained;
@@ -546,9 +547,17 @@ function openRound(next) {
   lesson = lastLesson = next; setRoom(lesson.id);
   $('start').hidden = $('result').hidden = $('lobby').hidden = true; $('hud').hidden = false;
   snacks.forEach(n => scene.remove(n.g)); snacks = []; smoke = final = false; dancers = 0; beat = 0; boss.state = ''; boss.group.visible = false;
-  $('lessonT').textContent = lesson.emoji + ' ' + lesson.name; $('lessonD').textContent = lesson.desc; $('lesson').hidden = false; clearTimeout(openRound.t); openRound.t = setTimeout(() => $('lesson').hidden = true, 3200);
+  $('lessonT').textContent = lesson.emoji + ' ' + lesson.name; $('lessonD').textContent = lesson.desc; $('lesson').hidden = false;
   clock = 0; phase = 'Playing'; left = C.ROUND_TIME; held = null; me.noteReady = 0; release(); drawHeld();
+  prep = C.PREP_TIME + .01; $('cam').hidden = false; document.body.classList.add('prep'); drawTell(); updatePrep(.02);
 }
+/* 준비 시간: 모두 멈춰 있고 화면만 맞춰요. 아직 준비 중이면 true */
+function updatePrep(dt) {
+  if (prep <= 0) return false; const was = Math.ceil(prep); prep = Math.max(0, prep - dt);
+  if (prep > 0) { if (Math.ceil(prep) !== was) { ping(660, .1, .1); banner(); } return true; }
+  endPrep(); return true;
+}
+function endPrep() { prep = 0; dragId = null; document.body.classList.remove('prep'); $('cam').hidden = $('lesson').hidden = true; if (phase === 'Playing') ping(990, .2, .35); drawTell(); banner(); }
 function begin() {
   if (isGuest()) return; wakeAudio();
   const other = C.CLASSES.filter(c => c !== lastLesson), wish = C.CLASSES.find(c => c.id === save.lesson);
@@ -558,7 +567,7 @@ function begin() {
   boss.times = Array.from({ length: count }, (_, i) => 10 + size * (i + Math.random() * .8));
   setTeacher('Board', 4);
 }
-function closeRound() { phase = 'Results'; smoke = final = false; dancers = 0; boss.state = ''; boss.group.visible = false; $('lesson').hidden = true; held = null; release(); drawHeld(); closeTell(); }
+function closeRound() { phase = 'Results'; if (prep > 0) endPrep(); smoke = final = false; dancers = 0; boss.state = ''; boss.group.visible = false; $('lesson').hidden = true; held = null; release(); drawHeld(); closeTell(); }
 function finish() {
   closeRound(); students.forEach(s => { bank(s); sit(s); }); setTeacher('Rest', 0);
   for (const s of students) { s.perfect = !s.failed && s.score >= 30; if (s.perfect) s.score += TELL.perfect; }
@@ -583,6 +592,7 @@ function banner() {
   const b = $('banner'), t = teacher.state; let x = '🔔 쉬는 시간', c = '#767488';
   if (phase === 'Playing') {
     if (net && net.wait) x = '⏳ 방장을 기다리는 중…';
+    else if (prep > 0) { x = '🎥 화면을 맞춰요! ' + Math.ceil(prep); c = '#3a7ae2'; }
     else if (me.detained) x = '🙋 복도에서 반성 중…';
     else if (t === 'Watch') { x = me.guilty ? '👀 얼음! 누가 봤을지도…' : '👀 얼음! 움직이지 마!'; c = '#e2343e'; }
     else if (boss.state === 'Here') { x = '👠 교장 선생님! 장난 멈춰!'; c = '#7a3ebe'; }
@@ -651,19 +661,23 @@ $('go').onclick = $('again').onclick = $('goAll').onclick = begin;
 
 /* ───────── 조작 ───────── */
 function drawHeld() { document.querySelectorAll('#acts button').forEach(b => b.classList.toggle('on', b.dataset.k === held)); }
-function hold(k) { held = k; if (phase === 'Playing' && !me.detained) { me.want = k; if (isGuest()) { net.press++; guestSend(); } } drawHeld(); }
+function hold(k) { held = k; if (phase === 'Playing' && !me.detained && prep <= 0) { me.want = k; if (isGuest()) { net.press++; guestSend(); } } drawHeld(); }
 document.querySelectorAll('#acts button').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} hold(b.dataset.k); });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { if (held === b.dataset.k) hold(null); });
 });
 function release() { stick.id = null; stick.x = stick.y = 0; $('stick').hidden = true; }
 const view = $('view');
-// 한 손가락 = 걷기
+// 한 손가락 = 걷기 (준비 시간에는 화면 돌리기)
+let dragId = null, dragX = 0, dragY = 0;
 view.addEventListener('pointerdown', e => {
   if (phase !== 'Playing' || pinch || stick.id !== null) return; e.preventDefault(); try { view.setPointerCapture(e.pointerId); } catch (x) {}
+  if (prep > 0) { dragId = e.pointerId; dragX = e.clientX; dragY = e.clientY; return; }
   Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); $('stick').style.left = e.clientX + 'px'; $('stick').style.top = e.clientY + 'px'; $('stick').firstElementChild.style.transform = ''; $('stick').hidden = false;
 });
-view.addEventListener('pointermove', e => { if (e.pointerId !== stick.id) return; let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y), m = 42; if (d > m) { x *= m / d; y *= m / d; } stick.x = x / m; stick.y = y / m; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; });
+view.addEventListener('pointermove', e => {
+  if (e.pointerId === dragId && prep > 0) { if (!pinch) turnEye(1, (dragX - e.clientX) * .35, (e.clientY - dragY) * .25); dragX = e.clientX; dragY = e.clientY; return; }
+  if (e.pointerId !== stick.id) return; let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y), m = 42; if (d > m) { x *= m / d; y *= m / d; } stick.x = x / m; stick.y = y / m; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; });
 for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (e.pointerId === stick.id) release(); });
 // 두 손가락 = 확대하고 돌리기 (아이폰·안드로이드 모두 되는 touch 방식)
 let pinch = null;
@@ -740,7 +754,7 @@ function hear(link, d) {
   if (Array.isArray(d.i)) {
     const [x, z, face, moving, warp, want, press] = d.i;
     if (warp === s.warp) { s.x = s.detained ? clamp(num(x), 38, 51.5) : clamp(num(x), -34.5, 34.5); s.z = clamp(num(z), -28, s.detained ? 28 : 27); s.face = num(face); s.moving = !!moving; ground(s); }
-    if (press !== s.press) { s.press = press; if (phase === 'Playing' && !s.detained) s.want = MIS[want] || null; }
+    if (press !== s.press) { s.press = press; if (phase === 'Playing' && !s.detained && prep <= 0) s.want = MIS[want] || null; }
   }
   if (d.l) { s.look = cleanLook(d.l); dress(s); paintDesk(); roster(); }
   if (d.t !== undefined) tellOn(s, students[d.t]);
@@ -756,7 +770,7 @@ function roster() {
   students.forEach((s, i) => { if (s.remote) s.link.send({ w: { you: i, list } }); }); drawLobby();
 }
 function snapshot() {
-  return { p: phase, c: lesson.id, L: r2(left), t: [teacher.state, r2(teacher.left), teacher.line || ''], b: [boss.state, r2(boss.left), boss.line || ''], f: [smoke ? 1 : 0, final ? 1 : 0, dancers],
+  return { p: phase, z: r2(prep), c: lesson.id, L: r2(left), t: [teacher.state, r2(teacher.left), teacher.line || ''], b: [boss.state, r2(boss.left), boss.line || ''], f: [smoke ? 1 : 0, final ? 1 : 0, dancers],
     n: snacks.map(n => [n.x, n.z, n.gold ? 1 : 0]), q: students.map(s => [r2(s.x), r2(s.z), r2(s.face), s.moving ? 1 : 0, s.detained ? 1 : 0, MIS.indexOf(s.mischief), s.warp, Math.floor(s.pot), s.score, s.point > 0 ? 1 : 0, s.em || '']) };
 }
 const mine = s => ({ o: [s.guilty ? 1 : 0, r2(Math.max(0, s.noteReady - clock))], k: tell ? [r2(tell.at), tell.start, tell.open ? 1 : 0, s.told ? 1 : 0, s.suspects.map(o => students.indexOf(o))] : 0 });
@@ -807,6 +821,7 @@ function applySnap(d) {
     if (s !== me || r[6] !== s.warp) { s.face = num(r[2]); s.moving = !!r[3]; if (r[6] !== s.warp || Math.hypot(s.tx - s.x, s.tz - s.z) > 9) { s.x = s.tx; s.z = s.tz; } } s.warp = r[6]; ground(s);
   });
   if (phase !== 'Playing') return;
+  if (prep > 0) { if (num(d.z) <= 0) endPrep(); else prep = num(d.z); }
   left = num(d.L); [smoke, final, dancers] = [!!d.f[0], !!d.f[1], num(d.f[2])];
   const moved = teacher.state !== d.t[0]; if (moved && YAW[d.t[0]] !== undefined) { showTeacher(d.t[0], str(d.t[2], 40)); teacherSound(); } else if (teacher.line !== d.t[2]) scold(str(d.t[2], 40)); teacher.left = num(d.t[1]);
   if (boss.state !== d.b[0]) showBoss(str(d.b[0], 6), str(d.b[2], 40)); boss.left = num(d.b[1]);
@@ -817,7 +832,7 @@ function applySnap(d) {
   drawTell(); banner();
 }
 function guestStep(dt) {
-  if (net.wait) return;
+  if (net.wait || updatePrep(dt)) return;
   clock += dt; left = Math.max(0, left - dt); boss.left -= dt; if (tell) { tell.at += dt; tellBar(); } const was = me.moving; walkMe(dt); if (was !== me.moving) guestSend();
   for (const s of students) if (s !== me && s.tx !== undefined) { const k = Math.min(1, dt * 12); s.x += (s.tx - s.x) * k; s.z += (s.tz - s.z) * k; ground(s); }
   bossSound(dt); finalSound(dt);
@@ -863,6 +878,7 @@ function walkMe(dt) {
   const c = Math.cos(camYaw), s = Math.sin(camYaw); walk(me, ix * c + iz * s, -ix * s + iz * c, dt);
 }
 function step(dt) {
+  if (updatePrep(dt)) return;
   clock += dt; left -= dt;
   walkMe(dt);
   for (const b of students) if (b.bot) {

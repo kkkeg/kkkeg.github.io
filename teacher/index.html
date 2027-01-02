@@ -53,6 +53,7 @@ button:focus-visible{outline:4px solid #3a7ae2;outline-offset:3px}
 #suspects{display:flex;gap:10px}
 #suspects button{flex:1;height:96px;border-radius:18px;background:#fffaee;color:#3a3042;font-size:19px;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
 #suspects .face{transform:scale(1.35);margin-bottom:16px}#suspects button:disabled{opacity:.5}
+#cam{z-index:1}.corner{position:absolute;right:14px;top:14px;width:46px;height:46px;border-radius:15px;background:#e9dec8;font-size:22px;padding:0}
 #eye{position:absolute;left:12px;top:196px;display:grid;gap:7px}#eye button{width:48px;height:48px;border-radius:15px;background:#fffaee;box-shadow:0 0 0 3px #e1d5be;font-size:26px;padding:0;touch-action:none}
 #cam{position:absolute;left:50%;transform:translateX(-50%);bottom:226px;display:grid;grid-template-columns:repeat(3,76px);gap:6px;background:#24263ee6;padding:8px;border-radius:18px}#cam button{touch-action:none;height:46px;border-radius:12px;background:#fffaee;font-size:16px;padding:0}#cam [data-c=reset]{background:#ffc42e;font-size:15px}#cam [data-c=close]{background:#767488;color:#fff}
 .prep #lesson{top:auto;bottom:16px}.prep #cam{bottom:150px}.prep #cam [data-c=close]{visibility:hidden}
@@ -97,9 +98,9 @@ button:focus-visible{outline:4px solid #3a7ae2;outline-offset:3px}
 #who{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}#who span{background:#fff;border:3px solid;border-radius:14px;padding:4px 12px}#who small{flex-basis:100%;font-size:15px;color:#6b6175}
 .guest .hostOnly,.online .soloOnly,body:not(.online) .onlineOnly,body:not(.guest) .guestOnly{display:none!important}
 @media(orientation:landscape) and (max-height:560px){
- #eye{top:190px}#eye button{height:46px}#cam{top:190px;bottom:auto;left:72px; transform:none}#top{grid-template-columns:auto auto minmax(0,1fr) auto auto}#cctv{top:64px;right:auto;left:12px;width:150px;height:120px}#lesson{top:70px}#lesson b{font-size:28px}.prep #lesson{left:auto;right:16px;width:330px;margin:0}.prep #cam{bottom:auto}#count{top:112px}#count b{font-size:150px;-webkit-text-stroke-width:18px}#count.go2 b{font-size:96px;margin-top:20px}#bookB{order:4}#banner{grid-column:auto;order:3;height:44px;font-size:20px;width:min(100%,360px)}#shopB{order:4}
+ #eye{top:190px;grid-template-columns:48px 48px}#eye button{height:46px}#cam{top:190px;bottom:auto;left:128px; transform:none}#top{grid-template-columns:auto auto minmax(0,1fr) auto auto}#cctv{top:64px;right:auto;left:12px;width:150px;height:120px}#lesson{top:70px}#lesson b{font-size:28px}.prep #lesson{left:auto;right:16px;width:330px;margin:0}.prep #cam{bottom:auto}#count{top:112px}#count b{font-size:150px;-webkit-text-stroke-width:18px}#count.go2 b{font-size:96px;margin-top:20px}#bookB{order:4}#banner{grid-column:auto;order:3;height:44px;font-size:20px;width:min(100%,360px)}#shopB{order:4}
  #class{top:62px;right:auto;left:50%;transform:translateX(-50%);width:400px}#tell{left:auto;right:16px;margin:0;width:330px;padding:10px}#tell small{margin:2px 0 5px}#tell>i{margin-bottom:7px}#suspects button{height:84px}#toasts{top:122px}#acts{left:auto;right:16px;width:330px}#acts button{height:96px}#pot{left:auto;right:16px;width:330px;justify-content:center;transform:none;bottom:124px;height:38px}
- .panel{padding:14px 20px}.panel p{font-size:15px;padding:0}.seg{margin-top:7px}.seg button{height:40px}.lessons button{height:44px;font-size:19px}.lessons small{display:inline;margin:0 0 0 4px}.go{height:50px;margin-top:10px}.panel h1{font-size:27px}
+ #start p:last-of-type,#start .note{display:none}.panel{padding:14px 20px}.panel p{font-size:15px;padding:0}.seg{margin-top:7px}.seg button{height:40px}.lessons button{height:44px;font-size:19px}.lessons small{display:inline;margin:0 0 0 4px}.go{height:50px;margin-top:10px}.panel h1{font-size:27px}
 }
 </style></head><body>
 <canvas id="view" aria-label="3D 교실"></canvas>
@@ -115,7 +116,7 @@ button:focus-visible{outline:4px solid #3a7ae2;outline-offset:3px}
   <button data-k="dance" style="background:#ff80ab"><b>💃</b>춤추기<small>꾹 누르기</small></button>
   <button data-k="note" style="background:#78c8ff"><b>✉️</b>쪽지 주기<small>꾹 누르기</small></button>
  </div>
- <div id="eye"><button data-c="near" aria-label="확대">＋</button><button data-c="far" aria-label="축소">－</button><button data-c="tray" aria-label="화면 각도">🎥</button></div>
+ <div id="eye"><button data-c="near" aria-label="확대">＋</button><button data-c="far" aria-label="축소">－</button><button data-c="tray" aria-label="화면 각도">🎥</button><button class="mute">🔊</button></div>
  <div id="cam" hidden><button data-c="left">왼쪽</button><button data-c="right">오른쪽</button><button data-c="top">위에서</button><button data-c="side">옆에서</button><button data-c="reset">처음대로</button><button data-c="close">닫기</button></div>
  <div id="cctv" hidden><span>👠 지금 복도!</span></div>
  <div id="count" role="timer" hidden><b></b></div>
@@ -123,8 +124,8 @@ button:focus-visible{outline:4px solid #3a7ae2;outline-offset:3px}
  <div id="stick" hidden><i></i></div>
 </div>
 <section class="panel" id="start">
- <h1>🤫 선생님 몰래!</h1>
- <p><i style="background:#2ea05c"></i>선생님이 칠판을 볼 때 버튼을 꾹 눌러 장난쳐요</p>
+ <button class="mute corner">🔊</button><h1>🤫 선생님 몰래!</h1>
+ <p><i style="background:#2ea05c"></i>선생님이 칠판을 볼 때 버튼을 꾹 눌러 장난쳐요. 걸으면서 춤도 춰요!</p>
  <p><i style="background:#ffc42e"></i>멈칫하면 위험! 대신 점수가 3배예요</p>
  <p><i style="background:#e2343e"></i>돌아보면 얼음! 버튼도 움직임도 멈춰요</p>
  <p><i style="background:#24263e"></i>멈칫할 때도 장난친 친구를 일러요. 맞히면 주머니를 뺏어요!</p>
@@ -155,10 +156,11 @@ button:focus-visible{outline:4px solid #3a7ae2;outline-offset:3px}
 <section class="panel" id="result" hidden><h2>🏆 이번 판 결과</h2><div id="rows"></div><button class="go hostOnly" id="again">한 판 더!</button><div class="guestOnly note">방장이 다음 판을 시작하면 바로 들어가요</div><div class="note" id="tip"></div><div class="seg hostOnly" id="level2"><button data-l="easy">쉬움</button><button data-l="normal">보통</button><button data-l="hard">어려움</button></div><div class="seg lessons hostOnly"></div><button class="plain onlineOnly" id="leave2">방 나가기</button></section>
 <section class="panel" id="book" hidden><button id="closeB" aria-label="닫기">X</button><h2>📖 장난 도감</h2><div id="badges"></div><div class="note soloOnly">도감을 보는 동안 게임은 멈춰 있어요.</div><div class="note onlineOnly">친구들은 계속 놀고 있어요!</div></section>
 <section class="panel" id="shop" hidden><button id="close" aria-label="닫기">X</button><h2>🛒 쉬는 시간 매점</h2><div class="seg" id="tabs"></div><div id="items"></div><div class="note soloOnly">상점을 보는 동안 게임은 멈춰 있어요.</div><div class="note onlineOnly">친구들은 계속 놀고 있어요!</div></section>
-<script src="world.js?v=01021137"></script>
+<script src="world.js?v=01021234"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/peerjs.min.js"></script>
-<script src="relay.js?v=01021137"></script>
-<script src="net.js?v=01021137"></script>
-<script src="game.js?v=01021137"></script>
+<script src="relay.js?v=01021234"></script>
+<script src="net.js?v=01021234"></script>
+<script src="sound.js?v=01021234"></script>
+<script src="game.js?v=01021234"></script>
 </body></html>

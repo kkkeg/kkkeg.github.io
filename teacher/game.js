@@ -13,6 +13,7 @@ const TELL = {
   wrong: .05, // 친구가 나를 억울하게 이를 확률 (그러면 그 친구가 복도로!)
   perfect: 50, // 완전범죄 보너스 점수
 };
+C.MISCHIEF.dance.walkSpeed = 9; // 춤추면서 걷기! (그냥 걷기는 16)
 C.PREP_TIME = 5; // 판 시작 전에 화면 각도를 맞추는 시간 (초)
 C.BADGES.push({ id: 'detective', name: '명탐정', emoji: '🕵️', desc: '진짜 범인 이르기', goal: 5, reward: 150 });
 
@@ -24,7 +25,7 @@ const LEVELS = {
 };
 
 /* ───────── 저장 (이 휴대폰에만) ───────── */
-const save = { coins: 0, owned: {}, equipped: {}, stats: {}, level: 'normal', lesson: 'random', name: '', view: {} };
+const save = { coins: 0, owned: {}, equipped: {}, stats: {}, level: 'normal', lesson: 'random', name: '', view: {}, mute: false };
 try { Object.assign(save, JSON.parse(localStorage.getItem('teacher-sneak') || '{}')); } catch (e) {}
 for (const cat of C.SHOP_ORDER) {
   save.owned[C.SHOP[cat][0].id] = true;
@@ -38,14 +39,7 @@ const store = () => { try { localStorage.setItem('teacher-sneak', JSON.stringify
 const item = (cat, id = save.equipped[cat]) => C.SHOP[cat].find(i => i.id === id);
 
 /* ───────── 소리 ───────── */
-let audio;
-function ping(freq, vol = .15, len = .16) {
-  if (!audio) return;
-  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
-  o.type = 'triangle'; o.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
-}
+const sfx = Sound.play; Sound.muted = !!save.mute;
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
 /* ───────── 3D 교실 (로블록스 파일에서 그대로 가져온 부품들) ───────── */
@@ -213,6 +207,7 @@ function pose(s, dt) {
     else if (style === 'dance2') { lz = -1.3 - b * .7; rz = 1.3 - b * .7; tilt = b * .25; ll = b * .3; }
     else if (style === 'dance3') { la = Math.PI + b * .4; ra = b * .7; spin = t * 6; rl = b * .7; }
     else { la = ra = Math.PI + b * .3; y = Math.abs(b) * 1.1; ll = rl = -.3 * Math.abs(b); }
+    if (s.moving) { const w = Math.sin(t * 13); ll = w * .8; rl = -w * .8; } // 걸으면서 춤추기
   } else {
     if (s.moving) { const w = Math.sin(t * 11); la = ll = w * .8; ra = rl = -w * .8; rl = -w * .8; }
     if (s.mischief === 'eat') ra = 2.1 + Math.sin(t * 16) * .25;
@@ -258,11 +253,11 @@ function sit(s) { [s.x, s.y, s.z] = s.seat; s.warp++; s.face = 0; s.moving = fal
 
 /* 한 사람의 휴대폰에서만 일어나는 일 (나면 바로, 친구면 친구 휴대폰으로 보내요) */
 const FX = {
-  toast: (x, bg) => toast(x, bg), ping: (f, v, l) => ping(f, v, l), stat: id => badge(id) && stat(id),
-  bank(n) { save.coins += n; store(); ping(900); toast('🎉 안 걸렸다! +' + n + '점', '#238a4c'); stat('banks'); if (n >= 100) stat('bigbank'); },
-  snack(n) { ping(1300); toast('🍬 간식 줍기! 주머니 +' + n, '#3a7ae2'); stat('snacks'); },
+  toast: (x, bg) => toast(x, bg), sfx: n => sfx(str(n, 12)), stat: id => badge(id) && stat(id),
+  bank(n) { save.coins += n; store(); sfx('bank'); toast('🎉 안 걸렸다! +' + n + '점', '#238a4c'); stat('banks'); if (n >= 100) stat('bigbank'); },
+  snack(n) { sfx('pop'); toast('🍬 간식 줍기! 주머니 +' + n, '#3a7ae2'); stat('snacks'); },
   jailed(how, lost) {
-    release(); held = null; me.want = null; drawHeld(); ping(140, .35, .5); buzz([80, 40, 120]);
+    release(); held = null; me.want = null; drawHeld(); sfx(how === 'lied' ? 'lie' : 'caught'); buzz([80, 40, 120]);
     if (how !== 'told' && how !== 'lied') { const who = how === 'boss' ? '👠 교장 선생님께 걸렸다!' : '🚨 딱 걸렸다!'; toast(lost ? who + ' 주머니 -' + lost : who, '#e2343e'); }
     stat('jail'); banner();
   },
@@ -278,7 +273,7 @@ function showTeacher(state, line) {
   teacher.bubble.say(line, state === 'Watch' ? '#dc1e28' : '#28283c', '#ffffff');
   teacher.eyes.forEach(m => m.color.copy(color(state === 'Watch' ? '#ff2828' : '#1e1e28')));
 }
-function teacherSound() { if (phase === 'Playing' && !me.detained) { if (teacher.state === 'Warn') ping(520); if (teacher.state === 'Watch') { ping(190, .3, .35); buzz(60); } } }
+function teacherSound() { if (phase === 'Playing' && !me.detained) { if (teacher.state === 'Warn') sfx('warn'); if (teacher.state === 'Watch') { sfx('watch'); buzz(60); } } }
 function scold(x) { teacher.line = x; teacher.bubble.say(x, '#dc1e28', '#ffffff'); }
 function setTeacher(state, time) {
   teacher.left = time; teacher.seen = 0;
@@ -304,7 +299,7 @@ function bank(s) {
 /* 도감 */
 function stat(id) {
   const b = badge(id); save.stats[id]++;
-  if (save.stats[id] === b.goal) { save.coins += b.reward; ping(1400, .2, .4); toast(b.emoji + ' 칭호 획득! [' + b.name + '] 🪙+' + b.reward, '#7a3ebe'); }
+  if (save.stats[id] === b.goal) { save.coins += b.reward; sfx('badge'); toast(b.emoji + ' 칭호 획득! [' + b.name + '] 🪙+' + b.reward, '#7a3ebe'); }
   store();
 }
 function showTitle() { dress(me); sendLook(); }
@@ -326,10 +321,10 @@ function setBoss(state, time) {
 }
 function showBoss(state, line) {
   boss.state = state; boss.line = line; stepT = 0; boss.group.visible = state === 'Here';
-  if (state === 'Here') { boss.bubble.say(line, '#6e32b4', '#ffffff'); if (!me.detained) { ping(150, .35, .5); buzz(80); } }
+  if (state === 'Here') { boss.bubble.say(line, '#6e32b4', '#ffffff'); if (!me.detained) { sfx('boss'); buzz(80); } }
   banner();
 }
-function bossSound(dt) { if (boss.state === 'Coming' && (stepT -= dt) <= 0) { stepT = .35; ping(110, .3, .1); } }
+function bossSound(dt) { if (boss.state === 'Coming' && (stepT -= dt) <= 0) { stepT = .35; sfx('heel'); } }
 /* 인터넷으로 온 친구는 화면이 살짝 늦으니까 조금 더 봐줘요 */
 const late = s => s.remote ? .25 : 0;
 function updateBoss(dt) {
@@ -351,14 +346,14 @@ function updateBoss(dt) {
   }
 }
 function updateExtras(dt) {
-  if (lesson.smoke && (smokeLeft -= dt) <= 0) { smoke = !smoke; smokeLeft = smoke ? C.SMOKE_TIME : rand(...C.SMOKE_EVERY); banner(); }
+  if (lesson.smoke && (smokeLeft -= dt) <= 0) { smoke = !smoke; if (smoke) for (const s of humans()) fx(s, 'sfx', 'smoke'); smokeLeft = smoke ? C.SMOKE_TIME : rand(...C.SMOKE_EVERY); banner(); }
   const n = students.filter(s => s.mischief === 'dance').length; if (n !== dancers) { dancers = n; banner(); }
   if (n >= C.GROUP_SIZE) for (const s of humans()) if (s.mischief === 'dance' && !s.grouped) { s.grouped = true; fx(s, 'stat', 'groups'); }
-  if (!final && left <= C.FINAL_TIME) { final = true; beatT = 0; news('🔥 역전 시간! 점수 ' + C.FINAL_BONUS + '배!', [], '#e2343e'); }
+  if (!final && left <= C.FINAL_TIME) { final = true; beatT = 0; for (const s of humans()) fx(s, 'sfx', 'final'); news('🔥 역전 시간! 점수 ' + C.FINAL_BONUS + '배!', [], '#e2343e'); }
   finalSound(dt);
 }
 function finalSound(dt) {
-  if (final && (beatT -= dt) <= 0) { beatT = .16; ping([392, 494, 587, 784, 587, 494][beat++ % 6], .06, .14); }
+  if (final && (beatT -= dt) <= 0) { beatT = .16; sfx('lead', [392, 494, 587, 784, 587, 494][beat++ % 6], .8); }
 }
 const info = k => C.MISCHIEF[k];
 function near(s) {
@@ -382,7 +377,7 @@ function finishNote(s) {
   if (!f) { fx(s, 'toast', '앗, 친구가 너무 멀어졌어요!'); return; }
   s.noteReady = clock + I.cooldown; gain(s, I.points * Math.max(1, multi(s))); fx(s, 'stat', 'notes');
   if (!f.npc) f.pot += I.friendPoints;
-  fx(s, 'ping', 1100); fx(s, 'toast', '✉️ ' + f.name + '에게 쪽지 전달 성공!');
+  fx(s, 'sfx', 'sent'); fx(s, 'toast', '✉️ ' + f.name + '에게 쪽지 전달 성공!');
   if (!f.npc) fx(f, 'toast', '✉️ ' + s.name + '의 쪽지 도착! +' + I.friendPoints);
 }
 function mischief(s, dt) {
@@ -431,12 +426,13 @@ function planBots() {
 }
 function accuse(by, who) {
   if (by.detained || who.detained) return;
+  for (const s of humans()) if (s !== by && s !== who) fx(s, 'sfx', 'point');
   by.point = 1.2; by.face = Math.atan2(by.x - who.x, by.z - who.z); emote(by, '👉'); setTimeout(() => { if (!by.detained && !by.mischief) emote(by, ''); }, 1200);
   if (who.guilty) {
     const loot = Math.floor(who.pot); who.pot = 0; by.pot += loot;
     scold(who.name === '나' ? '너였구나!!' : who.name + ', 너였구나!!');
     caught(who, 'told');
-    fx(by, 'ping', 1200, .2, .3); fx(by, 'toast', '🕵️ 범인은 ' + who.name + '! 주머니 +' + loot + ' 빼앗기', '#238a4c'); fx(by, 'stat', 'detective');
+    fx(by, 'sfx', 'right'); fx(by, 'toast', '🕵️ 범인은 ' + who.name + '! 주머니 +' + loot + ' 빼앗기', '#238a4c'); fx(by, 'stat', 'detective');
     fx(who, 'toast', '👉 ' + by.name + ': "쟤가 그랬어요!" 주머니 ' + loot + '점을 뺏겼어요', '#e2343e');
     news('👉 ' + josa(by.name, '이', '가') + ' ' + josa(who.name, '을', '를') + ' 일렀다!', [by, who]);
   } else {
@@ -471,7 +467,7 @@ const faceHTML = '<i class="face"><u></u><em></em><em></em></i>';
 function face(el, s) { el.querySelector('.face').style.setProperty('--hair', s.hair); el.style.setProperty('--shirt', s.shirt); }
 function drawTell() {
   const on = !!(tell && tell.open && !me.told && !me.detained && phase === 'Playing');
-  $('tell').hidden = !on; $('acts').hidden = $('pot').hidden = on || prep > 0; if (!on) return;
+  if (on && $('tell').hidden) sfx('tell'); $('tell').hidden = !on; $('acts').hidden = $('pot').hidden = on || prep > 0; if (!on) return;
   [...$('suspects').children].forEach((b, i) => {
     const s = me.suspects[i]; b.hidden = !s; if (!s) return;
     face(b, s); b.querySelector('span').textContent = s.detained ? '복도로!' : s.name; b.disabled = s.detained;
@@ -538,10 +534,7 @@ function updateSnacks(dt) {
   });
 }
 
-function wakeAudio() {
-  if (!audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
-  if (audio && audio.state === 'suspended') audio.resume();
-}
+const wakeAudio = Sound.wake; for (const n of ['pointerup', 'touchend', 'keydown']) addEventListener(n, wakeAudio, { capture: true, passive: true });
 /* 판이 시작될 때 모든 휴대폰에서 하는 일 */
 function openRound(next) {
   lesson = lastLesson = next; setRoom(lesson.id);
@@ -549,7 +542,7 @@ function openRound(next) {
   snacks.forEach(n => scene.remove(n.g)); snacks = []; smoke = final = false; dancers = 0; beat = 0; boss.state = ''; boss.group.visible = false;
   $('lessonT').textContent = lesson.emoji + ' ' + lesson.name; $('lessonD').textContent = lesson.desc; $('lesson').hidden = false;
   clock = 0; phase = 'Playing'; left = C.ROUND_TIME; held = null; me.noteReady = 0; release(); drawHeld();
-  prep = C.PREP_TIME + .01; $('cam').hidden = false; document.body.classList.add('prep'); drawTell(); updatePrep(.02);
+  prep = C.PREP_TIME + .01; $('cam').hidden = false; document.body.classList.add('prep'); drawTell(); updatePrep(.02); sfx('bell');
 }
 /* 화면 한가운데 커다란 숫자 */
 function bigCount(x) {
@@ -561,10 +554,10 @@ function bigCount(x) {
 /* 준비 시간: 모두 멈춰 있고 화면만 맞춰요. 아직 준비 중이면 true */
 function updatePrep(dt) {
   if (prep <= 0) return false; const was = Math.ceil(prep); prep = Math.max(0, prep - dt);
-  if (prep > 0) { if (Math.ceil(prep) !== was) { ping(660, .15, .12); bigCount(Math.ceil(prep)); banner(); } return true; }
+  if (prep > 0) { if (Math.ceil(prep) !== was) { sfx('tick'); bigCount(Math.ceil(prep)); banner(); } return true; }
   endPrep(); return true;
 }
-function endPrep() { prep = 0; dragId = null; document.body.classList.remove('prep'); $('cam').hidden = $('lesson').hidden = true; if (phase === 'Playing') ping(990, .2, .35); bigCount(phase === 'Playing' ? '시작!' : ''); drawTell(); banner(); }
+function endPrep() { prep = 0; dragId = null; document.body.classList.remove('prep'); $('cam').hidden = $('lesson').hidden = true; if (phase === 'Playing') sfx('go'); bigCount(phase === 'Playing' ? '시작!' : ''); drawTell(); banner(); }
 function begin() {
   if (isGuest()) return; wakeAudio();
   const other = C.CLASSES.filter(c => c !== lastLesson), wish = C.CLASSES.find(c => c.id === save.lesson);
@@ -589,7 +582,7 @@ function showResults(list, slot, coins, win, clean) {
     const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span');
     a.textContent = (['🥇', '🥈', '🥉'][i] || i + 1 + '등') + ' ' + name + (perfect ? ' 🥷' : ''); b.textContent = score + '점' + (bonus ? ' (+🪙' + bonus + ')' : ''); d.append(a, b); if (who === slot) d.className = 'me'; else if (!bot) d.className = 'human'; rows.append(d);
   });
-  if (win) stat('wins'); if (clean) stat('clean');
+  sfx(win ? 'win' : 'end'); if (win) stat('wins'); if (clean) stat('clean');
   store(); numbers(); $('tip').textContent = '🥷 = 완전범죄! 한 번도 안 쫓겨나면 +' + TELL.perfect + '점'; $('result').hidden = false;
 }
 
@@ -632,7 +625,7 @@ function drawShop() {
     e.textContent = it.emoji; n.textContent = it.name; p.textContent = it.power ? '점수 x' + it.power : '내 책상 꾸미기';
     b.textContent = eq ? '사용 중' : own ? '사용하기' : '🪙 ' + it.price; b.className = eq ? 'use' : own ? 'own' : '';
     b.onclick = () => {
-      if (!own) { if (save.coins < it.price) { b.textContent = (it.price - save.coins) + '개 모자라요'; return; } save.coins -= it.price; save.owned[it.id] = true; ping(1000); }
+      if (!own) { if (save.coins < it.price) { b.textContent = (it.price - save.coins) + '개 모자라요'; return; } save.coins -= it.price; save.owned[it.id] = true; sfx('buy'); }
       save.equipped[tab] = it.id; store(); paintDesk(); icons(); numbers(); drawShop(); sendLook();
     };
     d.append(e, n, p, b); $('items').append(d);
@@ -755,7 +748,7 @@ function hear(link, d) {
     const back = s === old; Object.assign(s, { sid: id, link, bot: false, remote: true, look: cleanLook(d.h.look), want: null, press: 0, goal: null, react: null }); link.who = s;
     s.name = ''; s.name = uniqueName(cleanName(d.h.name), s);
     if (!back) { s.score = s.pot = s.brave = 0; s.failed = s.grouped = s.guilty = false; sit(s); }
-    dress(s); paintDesk(); roster(); news('👋 ' + s.name + ' 들어왔어요!', [s], '#238a4c'); return;
+    dress(s); paintDesk(); roster(); news('👋 ' + s.name + ' 들어왔어요!', [s], '#238a4c'); for (const o of humans()) fx(o, 'sfx', 'hello'); return;
   }
   if (!s || s.link !== link) return;
   if (Array.isArray(d.i)) {
@@ -877,6 +870,21 @@ function bootOnline() {
   if (invited.length === Net.SIZE) { $('code').value = invited.toUpperCase(); $('lobby').classList.add('invited'); $('together').onclick(); }
 }
 
+/* ───────── 장난치는 동안 나는 소리 ───────── */
+const SONG = [131, 0, 131, 165, 196, 0, 196, 165, 110, 0, 110, 131, 147, 0, 196, 147], TUNE = [523, 659, 0, 784, 659, 0, 523, 0, 440, 523, 0, 659, 587, 0, 494, 0]; let noiseT = 0, noiseN = 0;
+function naughtySound(dt) {
+  const k = phase === 'Playing' && !me.detained && !paused ? me.mischief : null, party = phase === 'Playing' && dancers >= C.GROUP_SIZE;
+  if (!k && !party) { noiseT = 0; return; } if ((noiseT -= dt) > 0) return;
+  const duck = teacher.state === 'Board' ? 1 : .4; // 선생님이 멈칫하면 작아져요
+  if (k === 'eat') { noiseT = .3; sfx('crunch'); } else if (k === 'note') { noiseT = .16; sfx('paper'); }
+  else { // 춤 음악: 셋이 같이 추면 멜로디까지!
+    const v = duck * (k === 'dance' ? 1 : .3), i = noiseN++ % 16; noiseT = .14; if (i % 4 === 0) sfx('kick', v); if (i % 8 === 4) sfx('clap', v); if (i % 2) sfx('hat', v); if (SONG[i]) sfx('bass', SONG[i], v); if (party && TUNE[i]) sfx('lead', TUNE[i], v);
+  }
+}
+function drawMute() { Sound.muted = save.mute; for (const b of document.querySelectorAll('.mute')) { b.textContent = save.mute ? '🔇' : '🔊'; b.setAttribute('aria-label', save.mute ? '소리 켜기' : '소리 끄기'); } }
+document.querySelectorAll('.mute').forEach(b => b.addEventListener('click', () => { save.mute = !save.mute; store(); drawMute(); wakeAudio(); sfx('hello'); })); drawMute();
+document.addEventListener('click', e => { if (e.target.closest('.panel button')) sfx('click'); });
+
 /* ───────── 매 순간 ───────── */
 let fog = 0, camYaw = 0; const camPos = new THREE.Vector3(0, 15, 34), look = new THREE.Vector3(0, 4, -14), wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
 function walkMe(dt) {
@@ -949,7 +957,7 @@ let last = 0;
 function frame(ms) {
   const dt = Math.min(.05, (ms - last) / 1000 || 0); last = ms;
   if (!paused && phase === 'Playing') (isGuest() ? guestStep : step)(dt);
-  if (phase !== 'Menu') { numbers(); drawClass(); }
+  naughtySound(dt); if (phase !== 'Menu') { numbers(); drawClass(); }
   document.querySelector('#acts [data-k=note]').classList.toggle('cool', clock < me.noteReady);
   animate(dt, ms / 1000); renderer.render(scene, cam); cctv(); requestAnimationFrame(frame);
 }

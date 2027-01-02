@@ -73,24 +73,51 @@ const Post = (() => {
 // ---- Stages: floor, air, weather and colour mood ----
 // wet: colour of the reflection and its strength. air: what drifts there. lo and hi: tint of dark and bright tones, with saturation and contrast.
 const LOOK = {
+  diner: { wet: [.95, .96, 1.08, .6], fog: [[.2, .22, .34], .05], air: { mote: .5 }, lo: [.95, .98, 1.1, 1.06], hi: [1.03, 1.002, .98, .22] },
+  lake: { wet: [1, 1.02, .96, .1], fog: [[.7, .78, .8], .06], air: { petal: .8, mote: .6 }, lo: [.98, 1, 1.05, 1.06], hi: [1.02, 1.006, .98, .2] },
+  cave: { wet: [.88, 1, 1.12, .5], fog: [[.16, .3, .36], .06], air: { mote: 1.2 }, lo: [.92, 1, 1.1, 1.06], hi: [1.01, 1.006, 1, .22] },
+  city: { wet: [.9, .98, 1.08, .6], fog: [[.34, .4, .48], .08], air: { rain: .9, ember: .4 }, lo: [.93, 1, 1.1, 1.1], hi: [1.03, 1.004, 0.975, .24] },
+  bamboo: { fog: [[.42, .5, .46], .05], air: { mote: 1.3, leaf: 1 }, lo: [.94, .99, 1.07, 1.08], hi: [1.04, 1.004, 0.96, .22] },
+  desert: { fog: [[.56, .46, .36], .07], air: { dust: .6, ember: .3 }, lo: [.96, .97, 1.1, 1.1], hi: [1.036, 1.005, 0.955, .22] },
+  snow: { wet: [.95, 1, 1.08, .3], fog: [[.56, .62, .74], .07], air: { snow: 1.5 }, lo: [.94, .98, 1.12, 1.08], hi: [1.03, 1.004, 0.97, .22] },
+  throne: { wet: [1.04, .98, .92, .45], fog: [[.38, .36, .34], .07], air: { ember: .6, shaft: .7, mote: .5 }, lo: [.95, .98, 1.1, 1.1], hi: [1.036, 1, 0.96, .24] },
   beach: { wet: [1.02, .94, .86, .62], fog: [[.95, .8, .64], .1], air: { spray: 1 }, lo: [.98, .95, 1.06, 1.1], hi: [1.027, 1, 0.964, .22] },
-  court: { wet: [.9, .95, 1, .3], fog: [[.62, .68, .7], .15], air: { shaft: 1, mote: 1 }, lo: [.95, 1, 1.06, 1.08], hi: [1.022, 1.009, 0.973, .24] },
+  court: { wet: [.9, 1, 1.06, .6], fog: [[.4, .52, .6], .07], air: { mote: 1.3 }, lo: [.94, 1, 1.1, 1.08], hi: [1.01, 1.009, 0.995, .24] },
   garden: { fog: [[.8, .82, .6], .06], air: { shaft: 1.3, petal: 1, mote: .6 }, lo: [.94, 1.02, 1, 1.12], hi: [1.036, 1.014, 0.955, .22] },
-  gen: { wet: [.9, 1, 1.1, .5], fog: [[.3, .4, .45], .16], air: { ember: 1, flash: 1 }, lo: [.9, 1, 1.12, 1.1], hi: [1.036, 1, 0.964, .24] },
-  hangar: { wet: [.86, 1, 1.14, .75], fog: [[.3, .5, .62], .12], air: { mote: .8 }, lo: [.9, 1, 1.14, 1.08], hi: [1, 1.009, 1.018, .24] },
-  k1: { wet: [1, .96, 1, .4], fog: [[.4, .42, .46], .18], air: { ember: .6, shaft: .8 }, lo: [.94, .97, 1.1, 1.1], hi: [1.036, 1, 0.964, .24] },
-  k2: { wet: [1, 1, 1, .25], fog: [[.6, .62, .62], .2], air: { dust: 1 }, lo: [.94, 1, 1.08, 1.12], hi: [1.027, 1, 0.978, .22] },
-  k3: { wet: [1.05, .92, 1.1, .4], fog: [[.62, .4, .6], .16], air: { fire: 1 }, lo: [.98, .92, 1.12, 1.1], hi: [1.036, 0.991, 0.982, .22] },
+  gen: { wet: [.9, 1, 1.1, .5], fog: [[.8, .72, .62], .05], air: { mote: 1.2 }, lo: [.95, .98, 1.08, 1.08], hi: [1.036, 1, 0.964, .24] },
+  hangar: { wet: [.86, 1, 1.14, .6], fog: [[.3, .5, .62], .06], air: { mote: .8 }, lo: [.9, 1, 1.14, 1.08], hi: [1, 1.009, 1.018, .24] },
+  k1: { wet: [1, .96, 1, .5], fog: [[.4, .42, .46], .07], air: { ember: .6, shaft: .6, mote: .6 }, lo: [.94, .97, 1.1, 1.1], hi: [1.036, 1, 0.964, .24] },
+  k2: { wet: [.94, 1, 1.06, .5], fog: [[.44, .48, .54], .1], air: { rain: .9, flash: 1 }, lo: [.93, 1, 1.1, 1.1], hi: [1.01, 1, 0.99, .24] },
+  k3: { wet: [1.05, .92, 1.1, .35], fog: [[.4, .28, .44], .08], air: { fire: .8, ember: .8 }, lo: [.98, .94, 1.12, 1.1], hi: [1.036, 0.995, 0.975, .22] },
   eclipse: { wet: [1.2, .8, .6, .3], fog: [[.42, .16, .1], .14], air: { ember: 1.6 }, lo: [1.06, .94, .98, 1.12], hi: [1.045, .995, .945, .24] },
-  temple: { wet: [.9, 1, 1.04, .5], fog: [[.5, .56, .55], .2], air: { mote: .8, ember: .4 }, lo: [.95, 1, 1.07, 1.1], hi: [1.03, 1, .97, .22] },
-  lava: { wet: [1.2, .85, .85, .42], fog: [[.45, .16, .2], .16], air: { ember: 1.8 }, lo: [1.04, .92, 1.08, 1.12], hi: [1.045, 0.991, 0.946, .24] },
-  marsh: { wet: [.92, 1, 1.02, .85], fog: [[.62, .68, .68], .26], air: { rain: .7 }, lo: [.92, 1.02, 1.06, 1.08], hi: [1, 1.009, 1, .24] },
-  night: { wet: [1.08, .98, 1, .5], fog: [[.42, .4, .55], .14], air: { fire: 1 }, lo: [.95, .96, 1.14, 1.12], hi: [1.045, 1.009, 0.955, .24] },
-  ruin: { wet: [.92, 1, 1.08, .62], fog: [[.4, .46, .46], .18], air: { rain: .8, ember: .5 }, lo: [.92, 1, 1.1, 1.1], hi: [1.036, 1, 0.964, .24] },
-  skel: { wet: [.92, 1, 1.06, .6], fog: [[.5, .58, .6], .24], air: { rain: 1 }, lo: [.92, 1, 1.1, 1.08], hi: [1.018, 1.009, 0.991, .24] },
-  storm: { wet: [1, .95, 1, .72], fog: [[.36, .38, .4], .16], air: { rain: 1.4, ember: .6, flash: 1 }, lo: [.94, .98, 1.1, 1.12], hi: [1.045, 0.991, 0.964, .26] },
-  tree: { wet: [.86, .96, 1.2, .7], fog: [[.3, .42, .62], .2], air: { snow: 1 }, lo: [.92, .96, 1.16, 1.1], hi: [1.009, 1, 1.018, .22] },
-  witch: { wet: [.9, 1.06, .98, .5], fog: [[.34, .46, .42], .24], air: { shaft: 1, fire: .7 }, lo: [.92, 1.04, 1.02, 1.1], hi: [1.018, 1.018, 0.973, .24] },
+  temple: { wet: [.9, 1, 1.04, .5], fog: [[.34, .26, .48], .06], air: { mote: 1.3 }, lo: [.95, 1, 1.07, 1.1], hi: [1.03, 1, .97, .22] },
+  lava: { wet: [1.1, .92, .9, .25], fog: [[.34, .2, .2], .05], air: { ember: 1.8 }, lo: [.99, .97, 1.07, 1.06], hi: [1.03, 0.998, 0.965, .22] },
+  marsh: { wet: [.92, 1, 1.02, .7], fog: [[.62, .68, .68], .12], air: { rain: .7 }, lo: [.92, 1.02, 1.06, 1.08], hi: [1, 1.009, 1, .24] },
+  night: { wet: [1.08, .98, 1, .4], fog: [[.3, .32, .46], .07], air: { ember: .7, mote: .4 }, lo: [.95, .97, 1.14, 1.12], hi: [1.045, 1.009, 0.955, .24] },
+  ruin: { wet: [1, .96, .92, .3], fog: [[.44, .4, .36], .09], air: { ember: 1.2, mote: .4 }, lo: [.95, .98, 1.08, 1.1], hi: [1.036, 1, 0.964, .24] },
+  skel: { wet: [1, .97, .98, .15], fog: [[.4, .36, .46], .06], air: { ember: .5, mote: .9 }, lo: [.92, 1, 1.1, 1.08], hi: [1.018, 1.009, 0.991, .24] },
+  storm: { wet: [1, .95, 1, .72], fog: [[.42, .26, .26], .07], air: { rain: 1, ember: .6, flash: 1 }, lo: [.94, .98, 1.1, 1.12], hi: [1.045, 0.991, 0.964, .26] },
+  tree: { wet: [.9, .96, 1.1, .2], fog: [[.24, .32, .44], .1], air: { ember: .7, mote: .5 }, lo: [.94, .97, 1.14, 1.1], hi: [1.02, 1, 1, .22] },
+  witch: { wet: [.98, 1.01, .98, .3], fog: [[.3, .33, .32], .05], air: { fire: 1, mote: .5 }, lo: [.97, 1.01, 1.03, 1.04], hi: [1.024, 1.006, 0.973, .22] },
+};
+// What moves in the stage pictures (the places are in img/live.webp, see tools/bg52/mask.py).
+// sky [across, down, seconds] or spin [x, y, turn, seconds]; water [ripple, wash in and out, glitter]; sway [x, y, speed]; fire [stir, speed, flicker]; light [r, g, b, from, speed, flicker]
+const LIVE = {
+  city: { sky: [.05, -.035, 11], fire: [.007, 1.5, 1.1], water: [.0016, 0, .5] }, ruin: { sky: [.045, -.04, 12], fire: [.006, 1.5, 1.1] },
+  lava: { sky: [.04, -.03, 14], fire: [.0036, .55, 1] }, eclipse: { fire: [.006, 1, .9] }, k3: { sky: [.05, .004, 15], fire: [.008, 1.3, 1] },
+  storm: { spin: [.52, .17, .2, 15] }, k2: { sky: [-.06, .006, 11], water: [.002, 0, .6] }, snow: { sky: [.035, 0, 18], sway: [.0011, 0, 1.1], light: [1, .2, -1, .2, 5, .8] },
+  night: { light: [1, .2, -1, .14, 5.5, 1] }, throne: { light: [1, .2, -1, .16, 6, .9], sway: [.0022, .0006, 1] }, witch: { light: [-1, 1.6, -.5, .1, 5, 1.1], sway: [.0022, .0006, 1] },
+  k1: { light: [.6, .5, .6, .5, .7, .55] }, hangar: { light: [-1, .6, 1, .2, 2.2, .35] }, cave: { light: [-1.2, .5, 1.1, .16, .8, .5], sky: [.03, -.03, 14] },
+  court: { light: [-1.2, .2, 1.3, .28, .9, .6] }, temple: { light: [.5, -1, .9, .16, .8, .45], sway: [.0012, .0085, 1] }, tree: { light: [1.4, -.8, -.6, .22, 1.3, 1.5], sway: [.0022, .001, 1.1] },
+  skel: { sky: [.04, 0, 15], light: [.7, .6, -.2, .72, 3, .7], sway: [.0034, .001, 2.4] }, diner: { sky: [.03, 0, 18], light: [.5, .4, .5, .62, 3.5, .5], water: [.0026, 0, .25] },
+  desert: { sky: [.06, 0, 17], fire: [.0022, .5, 0] }, gen: { sky: [.065, 0, 15] }, garden: { sky: [.035, 0, 17], sway: [.0016, .0006, 1.3] },
+  lake: { sky: [.04, 0, 15], water: [.0022, .0012, .8], sway: [.0018, .0006, 1.3] }, marsh: { sky: [.05, 0, 13], water: [.0026, .0016, .7], sway: [.0008, .0028, 1.1] },
+  beach: { sky: [.04, 0, 15], water: [.0024, .0115, 1], sway: [.0034, .001, 1.5], light: [1, .6, -.6, .6, 1.2, .5] }, bamboo: { sway: [.0034, .0008, 1.2], light: [.5, .5, .1, .3, .5, .5] },
+};
+const LIVEMAP = {"rows": 13, "at": {"bamboo": [0, 0], "beach": [1, 0], "cave": [0, 1], "city": [1, 1], "court": [0, 2], "desert": [1, 2], "diner": [0, 3], "eclipse": [1, 3], "garden": [0, 4], "gen": [1, 4], "hangar": [0, 5], "k1": [1, 5], "k2": [0, 6], "k3": [1, 6], "lake": [0, 7], "lava": [1, 7], "marsh": [0, 8], "night": [1, 8], "ruin": [0, 9], "skel": [1, 9], "snow": [0, 10], "storm": [1, 10], "temple": [0, 11], "throne": [1, 11], "tree": [0, 12], "witch": [1, 12]}};
+const Live = {
+  start(id) { const L = LIVE[id], a = LIVEMAP.at[id]; if (!L || !a || calm || !GL.tex.live) return; const w = .5, h = 1 / LIVEMAP.rows, s = L.spin; this.is = GL.live(GL.tex.live, { t: [F.clock % 3600], M: [a[0] * w, a[1] * h, w / 2, h], A: s ? [s[2], 0, s[3], 1] : [...(L.sky || [0, 0, 9]), 0], Q: s || [0, 0, 0, 0], W: [...(L.water || [0, 0, 0]), 0], S: [...(L.sway || [0, 0, 0]), 0], R: [...(L.fire || [0, 0, 0]), 0], G: (L.light || [0, 0, 0, 9]).slice(0, 4), K: L.light ? [L.light[4], L.light[5], 0, 0] : [0, 0, 0, 0] }); },
+  stop() { if (this.is) { this.is = 0; GL.live(); } },
 };
 const hash = n => { n = Math.sin(n * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
 // Nothing here is remembered between frames: every drop and spark is worked out from the clock.
@@ -107,9 +134,10 @@ function weather(id, deep, vw, vh, top) {
   if (A.ember) for (let i = 0, n = count((deep ? 7 : 30) * A.ember); i < n; i++) { const s = hash(i * 2.3 + deep * 90), u = t * (.12 + .16 * s) + hash(i + 31), k = u % 1, q = Math.floor(u), y = bot - k * vh * (.55 + .5 * s), x = at(hash(i * 3.7 + q * 5.1), 50, deep ? 1.25 : .85) + Math.sin(t * (1.2 + s) + i) * 40 * k, r = (deep ? 22 : 7 + 10 * s) * z * (1 - .5 * k), f = Math.min(1, k * 8) * (1 - k) * (.65 + .35 * Math.sin(t * 13 + i * 3)); GL.fx('glow', x, y, r * 2.4, r * 2.4, 0, deep ? [1, .42, .12] : [2.6, 1.05, .28], (deep ? .4 : 1) * f, 1); }
   if (A.mote || A.spray || A.dust || A.snow) for (let i = 0, k = A.mote || A.spray || A.dust || A.snow, n = count((deep ? 6 : A.snow ? 40 : 26) * k); i < n; i++) {
     const s = hash(i * 1.9 + deep * 50), sp = A.dust ? 240 + 260 * s : A.spray ? 70 + 70 * s : 12 + 16 * s, fall = A.snow ? 55 + 60 * s : A.spray ? 14 : 8, H = vh * 1.05, y = top + ((hash(i + 12) * H + t * fall + Math.sin(t * .7 + i) * 16) % H), x = at(hash(i * 4.1), sp, deep ? 1.3 : .85) + Math.sin(t * .9 + i * 2) * 20, r = (deep ? 34 : 8 + 10 * s) * z, c = A.snow ? [.7, .85, 1.25] : A.spray ? [1, .9, .78] : A.dust ? [.8, .74, .66] : id === 'hangar' ? [.5, .9, 1.3] : [1, .92, .7];
-    if (A.dust) GL.line(x - r * 3, y, x, y, r * .7, c, deep ? .14 : .34); else GL.fx('glow', x, y, r * 2, r * 2, 0, c, (deep ? .16 : .55) * (.6 + .4 * Math.sin(t * 1.3 + i * 5)), 1);
+    if (A.dust) { GL.fx('glow', x, y, r * 9, r * 1.3, -.05, c, deep ? .1 : .2); if (i % 3 === 0) GL.fx('smoke', x, deep ? 60 + 90 * s : -20 - 120 * s, vw * .42, vh * .1, 0, [.86, .7, .5], .16); } else GL.fx('glow', x, y, r * 2, r * 2, 0, c, (deep ? .16 : .55) * (.6 + .4 * Math.sin(t * 1.3 + i * 5)), 1);
   }
   if (A.fire) for (let i = 0, n = count((deep ? 4 : 18) * A.fire); i < n; i++) { const s = hash(i * 2.9 + deep * 20), x = at(hash(i * 6.1), 0, deep ? 1.2 : .85) + Math.sin(t * (.4 + .3 * s) + i * 2) * 90, y = -60 - hash(i + 3) * vh * .6 + Math.sin(t * (.6 + .3 * s) + i) * 50, k = Math.max(0, Math.sin(t * (.9 + s) + i * 2.3)), c = id === 'witch' ? [.8, 2.2, .9] : id === 'k3' ? [2.2, .8, 2] : i % 3 ? [2.4, 1.6, .5] : [1.6, .8, 2.4], r = (deep ? 46 : 14 + 12 * s) * z; GL.fx('glow', x, y, r * 2, r * 2, 0, c, k * (deep ? .22 : .9), 1); }
+  if (A.leaf) for (let i = 0, n = count((deep ? 4 : 18) * A.leaf); i < n; i++) { const s = hash(i * 3.7 + deep * 40), H = vh * 1.1, y = top - 30 + ((hash(i + 5) * H + t * (48 + 46 * s)) % H), x = at(hash(i * 2.6), 26 + 40 * s, deep ? 1.3 : .9) + Math.sin(t * 1.1 + i * 2) * 46, r = (deep ? 46 : 20 + 12 * s) * z; GL.fx('cut', x, y, r, r * (.16 + .3 * Math.abs(Math.sin(t * 1.9 + i))), Math.sin(t * 1.1 + i * 2) * .8 + i, i % 3 ? [.56, .68, .26] : [.86, .78, .4], deep ? .5 : .9); }
   if (A.petal) for (let i = 0, n = count((deep ? 5 : 20) * A.petal); i < n; i++) { const s = hash(i * 3.3 + deep * 70), H = vh * 1.1, y = top - 30 + ((hash(i + 8) * H + t * (60 + 50 * s)) % H), x = at(hash(i * 2.2), -(50 + 60 * s), deep ? 1.3 : .9) + Math.sin(t * 1.4 + i) * 36, r = (deep ? 40 : 17 + 9 * s) * z; GL.img('x_petal', x, y, r * (.3 + .7 * Math.abs(Math.sin(t * 2.1 + i))), r, { rot: t * (.8 + s) + i, tint: i % 3 ? [1, .74, .84] : [1, .95, .82], a: deep ? .5 : .85 }); }
 }
 // Far lightning: the whole sky brightens for a moment.

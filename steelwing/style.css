@@ -253,3 +253,7 @@ body.two #toast { top: 56%; }
 #tale.by-tyrant { background: linear-gradient(120deg, #e0b0ff, #7a2ad0 45%, #2a0e4a); } #tale.by-tyrant::before { background: linear-gradient(#24143a, #120a20); } #tale.by-tyrant strong { color: #ffd27a; }
 @media (min-aspect-ratio: 1/1) { #story.art::before { inset: 0 auto 0 50%; width: 107vh; translate: -50%; background: var(--art) 50% 22% / cover no-repeat; -webkit-mask-image: linear-gradient(90deg, #0000, #000 18% 82%, #0000); mask-image: linear-gradient(90deg, #0000, #000 18% 82%, #0000); } }
 @media (prefers-reduced-motion: reduce) { #story.art::before { animation: none; } }
+/* the blue eye, held up once in the last fight */
+#acts #bEye { right: 2px; bottom: 114px; width: 64px; height: 64px; color: #fff; background: radial-gradient(circle at 50% 42%, #c8f8ff, #2aa8e8 48%, #0a3a78); box-shadow: 0 0 0 2px #e8fbff, 0 0 18px 3px #5ad0ffb0; animation: eyeOn .9s ease-in-out infinite alternate; } #acts #bEye[hidden] { display: none; } #bEye svg { width: 58%; height: 58%; } #acts #bEye small { bottom: auto; top: -19px; white-space: nowrap; color: #fff; text-shadow: 0 0 6px #0a3a78, 0 1px 3px #000; } @keyframes eyeOn { to { box-shadow: 0 0 0 3px #fff, 0 0 28px 9px #5ad0ff; } }
+#mods .pact { color: #fff; background: linear-gradient(150deg, #ff5a4a, #7a1420); }
+@media (prefers-reduced-motion: reduce) { #acts #bEye { animation: none; } }

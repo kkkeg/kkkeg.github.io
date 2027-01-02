@@ -76,6 +76,11 @@ export class Lord {
   remove() { this.G.scene.remove(this.c.root); this.c.mat.dispose(); }
   wake() { this.st = 'walk'; this.stT = .9; }
   hit() { this.flash = 1; }
+  // the blue eye: whatever it was doing comes to nothing, it goes down on its knees and the chest stands open
+  dazzle() {
+    if (this.st === 'die' || this.net || this.eyed) return; const { G, pos: p } = this; this.eyed = true; this.st = 'rest'; this.soft = this.dazz = 1; this.stT = 5.5; this.e = 0; G.safe = null; G.hush(); G.fx.calm();
+    G.cry('laser'); G.cry('roar'); G.quake(.8); for (const r of [3, 6, 10]) G.wx.ring(p.x, p.z, r, 0x6fd8ff, r / 11); G.wx.pillar(p.x, p.z, 0x9fe8ff, 9); G.wx.burst(p.x, 2.4, p.z, 50, { c: 0xa8ecff, v: 11, up: 4 }); G.tell('불씨가 드러났습니다', '지금 때리면 피해가 두 배입니다', 2600);
+  }
   face(q, k) { const h = this.G.aim(this).pos, a = atan2(h.x - this.pos.x, h.z - this.pos.z); this.yaw = k ? turn(this.yaw, a, k) : a; }
   // the heaviest of them: comes down out of the sky, and the ground shakes at every stride
   tread(dt, mv) {
@@ -90,8 +95,8 @@ export class Lord {
   go(a) { this.st = this.last = a; this.e = this.did = this.q = this.cried = 0; this.vy = undefined; }
   next(d) { const D = this.D; if (d < D.near && this.last !== D.close && random() < .75) return this.go(D.close); const q = this.G.wild ? D.w ||= [...new Set([...D.r, ...WILD[this.kind].slice(3)])] : this.rage ? D.r : D.q; let a = q[this.i = (this.i + 1) % q.length]; if (a === this.last) a = q[this.i = (this.i + 1) % q.length]; this.go(a); }
   get tired() { return this.st === 'rest' && this.soft; }
-  pack() { return [this.hp, this.maxHp, this.e * 100 | 0, (this.rage ? 1 : 0) | (this.soft ? 2 : 0)]; }
-  sync(st, [hp, mh, e, f], x, z, yaw) { const p = this.pos; this.hp = hp; this.maxHp = mh; this.nx = x; this.nz = z; this.nyaw = yaw; this.soft = f & 2 ? 1 : 0; if (hypot(x - p.x, z - p.z) > 4.5) p.set(x, 0, z); if (st !== this.st) { this.st = st; this.e = e / 100; if (st === 'die') this.stT = 2.6; } else if (abs(this.e - e / 100) > .25) this.e = e / 100; if (f & 1 && !this.rage) { this.rage = true; this.c.u.uGlow.value = 2; } }
+  pack() { return [this.hp, this.maxHp, this.e * 100 | 0, (this.rage ? 1 : 0) | (this.soft ? 2 : 0) | (this.eyed ? 4 : 0) | (this.dazz ? 8 : 0)]; }
+  sync(st, [hp, mh, e, f], x, z, yaw) { const p = this.pos; this.hp = hp; this.maxHp = mh; this.nx = x; this.nz = z; this.nyaw = yaw; this.soft = f & 2 ? 1 : 0; this.eyed = !!(f & 4); if (f & 8 && !this.dazz) this.G.fx.calm(); this.dazz = f & 8 ? 1 : 0; if (hypot(x - p.x, z - p.z) > 4.5) p.set(x, 0, z); if (st !== this.st) { this.st = st; this.e = e / 100; if (st === 'die') this.stT = 2.6; } else if (abs(this.e - e / 100) > .25) this.e = e / 100; if (f & 1 && !this.rage) { this.rage = true; this.c.u.uGlow.value = 2; } }
   update(dt) {
     const { G, J, pos: p, D } = this, h = G.aim(this), u = this.c.u, t = this.t += dt, dx = h.pos.x - p.x, dz = h.pos.z - p.z, d = hypot(dx, dz) || 1, on = G.state === 'play' && !G.cut, k = min(1, dt * 10); this.flash = max(0, this.flash - dt * 7); u.uFlash.value = this.flash * .4; this.stT -= dt; flap(this.c, t, this.rage ? 1.5 : 1);
     if (this.st === 'die') { const q = clamp(1 - this.stT / 2.6, 0, 1); u.uDis.value = max(0, q * 1.35 - .35); this.c.body.rotation.x = -q * .5; this.c.body.position.y = this.lift * (1 - q) - q * .4; if (random() < .6) G.fx.burst(p.x + (random() - .5) * 2, .6 + random() * this.h * .8, p.z + (random() - .5) * 2, 4, { c: this.K.col, v: 7, s: .5 }); if (this.stT <= 0) { this.gone = true; this.remove(); } return; }
@@ -100,11 +105,12 @@ export class Lord {
     else if (on && this.st !== 'sleep' && !h.dead) {
       this.e += dt; const e = this.e;
       if (this.st === 'walk') { this.face(0, min(1, dt * 5)); if (d > D.near * .8) { mv = 1; this.step(D.spd * (this.rage ? 1.25 : 1), dt); } if (this.stT <= 0) this.next(d); }
-      else if (this.st === 'rest') { if (this.stT <= 0) { this.soft = 0; this.st = 'walk'; this.stT = this.rage ? .35 : D.breath || .8; } }
+      else if (this.st === 'rest') { if (this.stT <= 0) { this.soft = this.dazz = 0; this.st = 'walk'; this.stT = this.rage ? .35 : D.breath || .8; } }
       else { M.run(this, e, dt); if (e > M.T(this)) { this.st = 'rest'; this.soft = M.tired ? 1 : 0; this.stT = M.tired ? M.tired * (this.rage ? .85 : 1) : .45; } }
       if (this.hp < this.maxHp * this.kits * .25) { this.kits--; G.drop((random() - .5) * 9, (random() - .5) * 9); G.tell('수리 상자', '초록 상자를 주우면 체력이 30 찹니다', 1800); }
       if (!this.rage && this.hp < this.maxHp * (G.wild ? WAKE : D.wake || .5)) { this.rage = true; this.rageAt = G.runT; this.st = 'rest'; this.soft = 0; this.stT = 1.6; this.i = -1; u.uGlow.value = 2; G.hush(); G.cry('roar'); G.quake(.9); G.wx.ring(p.x, p.z, 10, this.K.col, .9); G.wx.pillar(p.x, p.z, this.K.col, 7); G.tell(...D.rage); }
     }
+    if (this.dazz && random() < dt * 40) { const a = random() * 6.28, r = .3 + random() * 1.6; G.fx.spark(p.x + sin(this.yaw) * .9 + cos(a) * r, this.h * .5 + sin(a) * r, p.z + cos(this.yaw) * .9, { c: random() < .5 ? 0x8fe8ff : 0xffd88a, v: 1.5, up: 3, g: -1, s: .45, t: .7 }); }
     const S = this.st, e = this.e, A = MOVES[S]; if (A && on) { A.look?.(this, e, dt); const r = A.hot?.(this, e), q = G.hero; if (r && !q.dead && hypot(q.pos.x - p.x, q.pos.z - p.z) < r) q.hurt(A.hit, p); if (r && (S === 'cut' || S === 'rush' || S === 'roll') && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = .05; G.fx.ghost(this.c, this.K.col); } }
     const gh = A?.ghost; u.uDis.value = gh && e < gh[1] + .25 ? e < gh[1] ? min(.98, e / gh[1] * 1.6) : max(0, .98 - (e - gh[1]) * 5) : 0; if (this.w) this.w.visible = u.uDis.value < .5; if (!this.net || mv) G.bound(p, this.rad);
     const sp = A?.spin, spin = sp && e > sp[0] ? sp[1] ? min(1, (e - sp[0]) / sp[1]) * PI * 2 : e * 15 : 0; this.c.root.position.copy(p); this.c.root.rotation.y = this.yaw + spin; this.phase += dt * 8 * mv;

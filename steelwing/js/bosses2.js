@@ -2,7 +2,7 @@
 import { MOVES, LORDS, slamEnd, fan } from './bosses.js';
 import { clamp, turn } from './actors.js';
 const { sin, cos, PI, min, max, atan2, random } = Math;
-const alive = b => b.G.live && b.st !== 'die';
+const alive = b => b.G.live && b.st !== 'die' && !b.dazz;
 
 Object.assign(MOVES, {
   // the wind-up king lights half of the floor, then the other half

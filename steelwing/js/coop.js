@@ -26,7 +26,7 @@ export const DUEL_OFF = new Set(['bolt', 'blast', 'nano', 'orbit', 'drone', 'tra
 // A monster that only followed the host's copy starts to think for itself: whatever it was doing is dropped, it takes a breath.
 function free(e) {
   if (!e.net) return; e.net = false; if (e.st === 'die') return; if (!e.boss) { e.maxHp = max(e.maxHp, e.hp); e.cd = .9 + random(); if (e.st !== 'rise') { e.st = 'stun'; e.stT = .5; } return; }
-  e.kits = min(3, Math.floor(e.hp / e.maxHp * 4)); e.slow = 0; if (e.st === 'sleep') { if (!e.G.cut) e.wake(); return; } e.st = 'rest'; e.stT = 1; e.soft = e.did = e.q = 0; if (e.kind === 'tree') e.tired = 0;
+  e.kits = min(3, Math.floor(e.hp / e.maxHp * 4)); e.slow = 0; if (e.st === 'sleep') { if (!e.G.cut) e.wake(); return; } e.st = 'rest'; e.stT = 1; e.soft = e.dazz = e.did = e.q = 0; if (e.kind === 'tree') e.tired = 0;
 }
 
 class Ally extends Hero {
@@ -216,6 +216,7 @@ export class Coop {
   event(from, type, a) {
     const G = this.G, h = G.hero, host = from.peer === this.s.hostPeer;
     if (type === 'hit' && this.host && !this.duel) { const e = G.enemies.find(o => o.id === a[0]); if (e && e.hp > 0) { if (a[5]) e.slow = 1.6; G.fx.impact(e.pos.x, min(1.7, e.h * .5), e.pos.z, 0x9fe8ff, false); G.wound(e, num(a[1], 0, 400), num(a[2], 0, 12), num(a[3], -1, 1), num(a[4], -1, 1), from.peer); } return; }
+    if (type === 'eye' && this.host) { this.X.eye(); return; }
     if (type === 'tm' && this.host) { this.cross(from.peer); return; }
     if (type === 'duel' && this.duel) { const q = this.allies.find(o => o.peer === from.peer); if (q && !q.foe) return; const n = num(a[0], 0, 60) * (this.foes.length > 1 + this.pals.length ? .6 : 1); let r = 0; if (hypot(h.pos.x - num(a[1]), h.pos.z - num(a[2])) < 2.8 && this.ph === 'play') { const g = h.guard, ok = h.hurt(n, { x: num(a[3]), z: num(a[4]) }); r = ok ? h.took : g !== h.guard ? -1 : 0; if (ok && a[5]) h.cold = 1.3; } this.s.send(from.peer, 'res', r); return; }
     if (type === 'res' && this.duel) { const f = this.allies.find(o => o.peer === from.peer); if (!f) return; const n = num(a[0], -1, 200); if (n > 0) { f.hit(); G.say(f.pos, Math.round(n), '#ffffff', 1.1); sfx('hit'); if (h.K.drain) h.heal(1.5); } else if (n < 0) G.say(f.pos, '막힘', '#9ff4ff'); return; }

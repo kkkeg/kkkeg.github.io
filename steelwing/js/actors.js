@@ -101,14 +101,14 @@ export class Hero {
     c.root.add(this.shield); this.core = halo(K.col[2], 1.1, .55); this.core.position.set(0, ...K.core); c.root.add(this.core);
     c.root.add(this.ringM = ring(0x5fdcff, .8)); this.actN = this.act = 0; this.looks();
   }
-  reset() { const hp = this.K.hp + 8 * this.G.perk('hp') + STAR_HP * this.star; Object.assign(this, { lvl: {}, boost: 0, cold: 0, downT: 0, hp, maxHp: hp, gauge: 15 * this.G.perk('start'), inv: 0, dashT: 0, dashCd: 0, charges: 1, atk: 0, atkT: 0, atkN: 0, chain: 0, shT: 1, kick: 0, queued: 0, spT: 0, guard: 0, gunT: 1, phase: 0, t: 0, mods: new Set(), dead: false, flash: 0, hitDone: false, wingK: 0, spent: 0 }); }
+  reset() { const hp = this.K.hp + 8 * this.G.perk('hp') + STAR_HP * this.star; Object.assign(this, { lvl: {}, boost: 0, pact: 0, cold: 0, downT: 0, hp, maxHp: hp, gauge: 15 * this.G.perk('start'), inv: 0, dashT: 0, dashCd: 0, charges: 1, atk: 0, atkT: 0, atkN: 0, chain: 0, shT: 1, kick: 0, queued: 0, spT: 0, guard: 0, gunT: 1, phase: 0, t: 0, mods: new Set(), dead: false, flash: 0, hitDone: false, wingK: 0, spent: 0 }); }
   has(m) { return this.mods.has(m); }
   rank(m) { return this.mods.has(m) ? this.lvl?.[m] || 1 : 0; }
   step(m, a) { return a[min(this.rank(m), a.length - 1)]; }
   combo(id) { const c = COMBOS.find(q => q.id === id); return this.has(c.a) && this.has(c.b); }
   get pieces() { let n = this.boost; for (const m of this.mods) n += this.rank(m); return n; }
   get reach() { return this.K.reach * this.step('big', [1, 1.35, 1.45, 1.55]); }
-  get power() { return this.K.pow * (1 + .1 * this.boost) * (1 + .04 * this.G.perk('pow')) * this.step('big', [1, 1.25, 1.4, 1.55]) * (1 + .07 * this.star) * (this.raging ? this.step('rage', [1, 1.3, 1.45, 1.6]) : 1) * sigFn(this, 'power') * (this.G.rule?.pow || 1); }
+  get power() { return this.K.pow * (1 + .1 * this.boost) * (1 + .18 * this.pact) * (1 + .04 * this.G.perk('pow')) * this.step('big', [1, 1.25, 1.4, 1.55]) * (1 + .07 * this.star) * (this.raging ? this.step('rage', [1, 1.3, 1.45, 1.6]) : 1) * sigFn(this, 'power') * (this.G.rule?.pow || 1); }
   get tempo() { return this.K.tempo * this.step('quick', [1, 1.2, 1.3, 1.4]) * (this.peer ? 1 : sigFn(this, 'tempo') * (this.G.rule?.tempo || 1)); }
   get chills() { return this.has('frost') || !!this.K.chill || sigNum(this, 'wet', false); }
   get burn() { return (this.K.burn || 0) * sigNum(this, 'burn') || sigNum(this, 'ignite', 0); }

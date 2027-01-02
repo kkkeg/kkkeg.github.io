@@ -658,30 +658,41 @@ document.querySelectorAll('#acts button').forEach(b => {
 });
 function release() { stick.id = null; stick.x = stick.y = 0; $('stick').hidden = true; }
 const view = $('view');
-const fingers = new Map(); let pinch = null; // 한 손가락 = 걷기, 두 손가락 = 확대하고 돌리기
-const spread = () => { const [p, q] = [...fingers.values()]; return { d: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)), x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; };
+// 한 손가락 = 걷기
 view.addEventListener('pointerdown', e => {
-  if (phase !== 'Playing') return; e.preventDefault(); try { view.setPointerCapture(e.pointerId); } catch (x) {}
-  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (fingers.size === 2) { release(); pinch = spread(); return; } if (pinch || stick.id !== null) return;
+  if (phase !== 'Playing' || pinch || stick.id !== null) return; e.preventDefault(); try { view.setPointerCapture(e.pointerId); } catch (x) {}
   Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); $('stick').style.left = e.clientX + 'px'; $('stick').style.top = e.clientY + 'px'; $('stick').firstElementChild.style.transform = ''; $('stick').hidden = false;
 });
-view.addEventListener('pointermove', e => {
-  const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
-  if (pinch && f && fingers.size === 2) { const n = spread(); turnEye(pinch.d / n.d, (pinch.x - n.x) * .35, (n.y - pinch.y) * .25); pinch = n; return; }
-  if (e.pointerId !== stick.id) return; let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y), m = 42; if (d > m) { x *= m / d; y *= m / d; } stick.x = x / m; stick.y = y / m; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`;
-});
-for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(n, e => { fingers.delete(e.pointerId); if (fingers.size < 2 && pinch) { if (!fingers.size) pinch = null; } if (e.pointerId === stick.id) release(); });
+view.addEventListener('pointermove', e => { if (e.pointerId !== stick.id) return; let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y), m = 42; if (d > m) { x *= m / d; y *= m / d; } stick.x = x / m; stick.y = y / m; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; });
+for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (e.pointerId === stick.id) release(); });
+// 두 손가락 = 확대하고 돌리기 (아이폰·안드로이드 모두 되는 touch 방식)
+let pinch = null;
+const spread = t => ({ d: Math.max(20, Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)), x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+function onTouch(e) {
+  if (e.cancelable) e.preventDefault(); const t = e.targetTouches; // 교실 화면에 닿은 손가락만 (장난 버튼은 빼고)
+  if (t.length < 2) { pinch = null; return; }
+  const n = spread(t); if (stick.id !== null) release();
+  if (pinch && e.type === 'touchmove') turnEye(pinch.d / n.d, (pinch.x - n.x) * .35, (n.y - pinch.y) * .25);
+  pinch = n;
+}
+for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) view.addEventListener(n, onTouch, { passive: false });
+for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, e => e.preventDefault()); // 아이폰이 페이지를 통째로 확대하지 않게
 view.addEventListener('wheel', e => { e.preventDefault(); if (phase === 'Playing') turnEye(e.deltaY > 0 ? 1.1 : 1 / 1.1, 0, 0); }, { passive: false });
-$('camB').onclick = () => { $('cam').hidden = !$('cam').hidden; };
-const EYE = { near: [.82, 0, 0], far: [1.22, 0, 0], left: [1, -15, 0], right: [1, 15, 0], top: [1, 0, 10], side: [1, 0, -10] };
-document.querySelectorAll('#cam button').forEach(b => b.onclick = () => { const k = b.dataset.c; if (k === 'reset') { Object.assign(eye, { zoom: 1, yaw: 0, tilt: 0 }); turnEye(1, 0, 0); } else if (k === 'close') $('cam').hidden = true; else turnEye(...EYE[k]); });
+// 화면 조절 버튼: 걷는 중에도 눌리고, 꾹 누르면 계속 움직여요
+const EYE = { near: [.9, 0, 0], far: [1.11, 0, 0], left: [1, -8, 0], right: [1, 8, 0], top: [1, 0, 6], side: [1, 0, -6] }; let turning = 0;
+const stopTurn = () => { clearInterval(turning); turning = 0; };
+document.querySelectorAll('[data-c]').forEach(b => {
+  const act = () => { const k = b.dataset.c; if (k === 'tray') $('cam').hidden = !$('cam').hidden; else if (k === 'close') $('cam').hidden = true; else if (k === 'reset') { Object.assign(eye, { zoom: 1, yaw: 0, tilt: 0 }); turnEye(1, 0, 0); } else turnEye(...EYE[k]); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); stopTurn(); act(); if (EYE[b.dataset.c]) turning = setInterval(act, 130); });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'touchend', 'touchcancel']) b.addEventListener(n, stopTurn);
+  b.addEventListener('click', e => { if (!e.detail) act(); }); // 키보드로 누를 때
+});
 document.addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 addEventListener('keydown', e => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0) chooseTell(i); });
 const KEY = { KeyE: 'eat', KeyR: 'dance', KeyF: 'note' };
 addEventListener('keydown', e => { if (e.repeat || e.target.tagName === 'INPUT') return; keys[e.code] = true; if (KEY[e.code]) hold(KEY[e.code]); });
 addEventListener('keyup', e => { keys[e.code] = false; if (KEY[e.code] && held === KEY[e.code]) hold(null); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; hold(null); release(); });
+addEventListener('blur', () => { stopTurn(); for (const k in keys) keys[k] = false; hold(null); release(); });
 
 /* ───────── 친구랑 같이하기 ─────────
    방장 휴대폰이 선생님·점수·봇을 모두 계산하고, 친구 휴대폰은 내 움직임과 버튼만 보내요. */
@@ -896,7 +907,7 @@ function animate(dt, now) {
   // VIEW = [높이, 뒤로, 바라보는 곳, 나를 따라가는 정도] 숫자가 클수록 멀리서 봐요
   const tall = innerHeight > innerWidth, [up, back, aim, follow] = window.CAM || (tall ? VIEW.tall : VIEW.wide);
   if (phase === 'Menu') { wantPos.set(Math.sin(now * .25) * 8, tall ? 22 : 16, tall ? 40 : 24); wantLook.set(0, tall ? -6 : 1, -18); camYaw = 0; }
-  else if (me.detained) { wantPos.set(47.5, 11, me.z + 16); wantLook.set(42, 4, me.z - 8); camYaw = .3; }
+  else if (me.detained) { wantPos.set(47.5, 11, me.z + 16); wantLook.set(42, 4, me.z - 8); camYaw = .3; wantPos.sub(wantLook).multiplyScalar(clamp(eye.zoom, .45, 1.35)).add(wantLook); }
   else { const fz = me.z * follow; wantPos.set(me.x * .75, up, back + fz); wantLook.set(me.x * .6, 0, aim + fz * .9); orbit(); camYaw = Math.atan2(wantPos.x - wantLook.x, wantPos.z - wantLook.z); }
   const e = wantPos.distanceTo(camPos) > 30 && phase === 'Playing' ? 1 : 1 - Math.exp(-dt * 7); camPos.lerp(wantPos, e); look.lerp(wantLook, e); cam.position.copy(camPos); cam.lookAt(look);
 }

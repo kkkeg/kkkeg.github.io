@@ -50,6 +50,8 @@
   </div>
 </div>
 <div id="doors"></div>
+<div id="sayBox"><div id="sayList" hidden></div><button id="bSay" aria-label="친구에게 말하기" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2 3h20v14H11l-6 5v-5H2zM7 9v2h2V9zm4 0v2h2V9zm4 0v2h2V9z"/></svg></button></div>
+<div id="feat" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v3h4v3c0 4-2 6-5 6-1 2-2 3-4 3v2h4v3H6v-3h4v-2c-2 0-3-1-4-3-3 0-5-2-5-6V5h4zM4 8c0 2 1 3 2 3V8zm14 3c1 0 2-1 2-3h-2z"/></svg><div><strong></strong><span></span></div></div>
 <div id="toast" role="status"></div>
 <div id="hold" hidden><div class="panel"><strong></strong><p>다른 앱을 보고 있습니다. 돌아오면 바로 이어집니다.</p><button id="bTake" class="main" hidden>내가 이어받아 계속하기</button><button id="bHold" class="sub">방 나가기</button></div></div>
 <div id="tut" hidden role="status"><small></small><strong></strong><p></p><div><i></i></div><button id="bSkip">건너뛰기</button></div>
@@ -60,11 +62,17 @@
   <div class="top"><h1>강철 날개</h1><p id="record"></p></div>
   <div class="chooser"><button id="bPrev" aria-label="이전 기체"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2v20L4 12z"/></svg></button><button id="bAll" aria-label="캐릭터 전체 보기"><strong id="heroName"></strong><span id="heroText"></span><em>전체 보기</em></button><button id="bNext" aria-label="다음 기체"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v20l13-10z"/></svg></button></div>
   <div class="seg" data-k="level" role="group" aria-label="난이도"></div>
-  <div class="row2"><button id="bStart" class="main" data-first>출격</button><button id="bFriends" class="sub">친구와</button><button id="bShop" class="sub">정비소</button><button id="bBook" class="sub">도감</button><button id="bSet" class="sub">설정</button></div>
+  <div class="row2"><button id="bStart" class="main" data-first>출격</button><button id="bDaily" class="sub wide">오늘의 도전<small id="dayLine"></small></button><button id="bFriends" class="sub wide">친구와</button><button id="bShop" class="sub">정비소</button><button id="bBook" class="sub">도감</button><button id="bFeats" class="sub">업적</button><button id="bSet" class="sub">설정</button></div>
   <p class="keys" id="how" role="status"></p>
 </section>
 <section id="slot" class="screen" hidden>
   <div class="panel"><h2 id="slotHead"></h2><div id="slotTabs" role="tablist"><button id="tabRun" type="button" role="tab">혼자용 <b></b></button><button id="tabCrew" type="button" role="tab">파티용 <b></b></button></div><div id="slotList"></div><form id="newRow" novalidate><input id="newName" maxlength="14" autocomplete="off" placeholder="새 세이브 이름" aria-label="새 세이브 이름"><button id="bFresh" class="main">새로 시작</button></form><p id="slotNote" role="status"></p><button id="bToParty" class="main" hidden>친구와 방 만들기</button><div class="row"><button id="bSlotBk" class="sub">백업</button><button id="bSlotBack" class="sub">돌아가기</button></div></div>
+</section>
+<section id="daily" class="screen" hidden>
+  <div class="panel"><h2>오늘의 도전</h2><p id="dayDate"></p><div id="dayWho"><i id="dayFace" class="face"></i><div><strong id="dayHero"></strong><span id="dayBoss"></span></div></div><div id="dayRule" class="opt"><strong></strong><span></span></div><p id="dayBest" role="status"></p><button id="bDayGo" class="main" data-first>도전하기</button><div class="row"><button id="bDayShare" class="sub" hidden>기록 보내기</button><button id="bDayBack" class="sub">돌아가기</button></div><p id="dayLeft"></p></div>
+</section>
+<section id="feats" class="screen" hidden>
+  <div class="panel"><h2>업적 <small id="featN"></small></h2><div class="dyes"><span>몸 색</span><div id="bodyRow"></div><span>빛 색</span><div id="glowRow"></div></div><p id="featNote" role="status"></p><div id="featList"></div><button id="bFeatBack" class="sub" data-first>돌아가기</button></div>
 </section>
 <section id="shop" class="screen" hidden>
   <div class="panel"><h2>정비소</h2><p>싸워서 모은 부품으로 모든 기체를 강화합니다. 져도 그대로 남습니다.</p><p class="purse">가진 부품 <b id="shopN">0</b></p><div id="shopList"></div><button id="bShopBack" class="main" data-first>완료</button></div>
@@ -87,7 +95,7 @@
 </section>
 <section id="roster" class="screen" hidden><div class="panel"><h2 id="rosterHead">캐릭터 고르기</h2><p id="rosterText"></p><div id="rosterList"></div><div class="row"><button id="bRosterNo" class="sub" hidden>돌아가기</button><button id="bRosterX" class="sub">닫기</button></div></div></section>
 <section id="pick" class="screen" hidden><h2 id="pickHead"></h2><div id="cards"></div><button id="bRoll" class="sub" hidden></button></section>
-<section id="pause" class="screen" hidden><div class="panel"><h2>일시정지</h2><button id="bResume" class="main" data-first>계속하기</button>
+<section id="pause" class="screen" hidden><div class="panel"><h2>일시정지</h2><button id="bResume" class="main" data-first>계속하기</button><p id="pauseNo" hidden></p>
   <form class="opt" id="saveRow" novalidate hidden><strong>저장</strong><div id="saveLine"><input id="saveName" maxlength="14" autocomplete="off" placeholder="세이브 이름" aria-label="세이브 이름"><button id="bSave" class="sub">저장</button></div><p id="saveText" role="status"></p></form>
   <div class="opt" id="lvRow"><strong>난이도</strong><div class="seg" data-k="level" role="group" aria-label="난이도"></div><p id="lvText"></p></div>
   <div class="opt"><strong>진동</strong><div class="seg" data-k="buzz" role="group" aria-label="진동"></div><p id="bzText"></p></div>
@@ -101,7 +109,7 @@
   <p id="bkNote" role="status"></p><button id="bkBack" class="sub">돌아가기</button></div></section>
 <section id="homeapp" class="screen" hidden><div class="panel"><h2>홈 화면에 추가</h2><ol id="haSteps"></ol><p id="haNote"></p><button id="haBack" class="main" data-first>알겠습니다</button></div></section>
 <section id="story" class="screen" hidden><button id="bTaleSkip">건너뛰기</button><div id="tale"><i class="face"></i><div><strong></strong><p aria-live="polite"></p></div><div class="foot"><small id="taleN"></small><button id="bTale" data-first>다음</button></div></div></section>
-<section id="end" class="screen" hidden><div class="panel"><h2 id="endHead"></h2><div id="endTale" hidden><i class="face"></i><p></p></div><p id="endText"></p><dl id="endStats"></dl><div class="btns"><button id="bNextLap" class="main" hidden></button><button id="bAgain" class="main" data-first>다시 출격</button><button id="bHome" class="sub">처음으로</button></div></div></section>
+<section id="end" class="screen" hidden><div class="panel"><h2 id="endHead"></h2><div id="endTale" hidden><i class="face"></i><p></p></div><p id="endText"></p><div id="endCrew" hidden></div><dl id="endStats"></dl><div class="btns"><button id="bNextLap" class="main" hidden></button><button id="bAgain" class="main" data-first>다시 출격</button><button id="bHome" class="sub">처음으로</button></div></div></section>
 <div id="fade"></div>
 <div id="load"><b>강철 날개</b><div id="bar"><i></i></div><span>캐릭터 불러오는 중</span></div>
 <script>

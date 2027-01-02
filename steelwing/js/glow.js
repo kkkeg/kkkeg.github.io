@@ -1,0 +1,2 @@
+// Colours of light that goals open (feats.js). The first is each hero's own.
+export const GLOWS = [null, { id: 'rose', name: '분홍', c: 0xff6aa8 }, { id: 'gold', name: '금색', c: 0xffc83a }, { id: 'ice', name: '얼음', c: 0xd8f6ff }, { id: 'violet', name: '보라', c: 0xa860ff }, { id: 'green', name: '초록', c: 0x4cff8a }, { id: 'red', name: '빨강', c: 0xff3020 }, { id: 'rain', name: '무지개', c: 0xffffff, rain: true }];

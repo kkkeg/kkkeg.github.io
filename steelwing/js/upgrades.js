@@ -1,3 +1,4 @@
+import { ownOf } from './sigs.js';
 // Modules offered between rooms. `id` is what Hero.has() checks.
 const i = d => `<svg viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
 export const UPGRADES = [
@@ -21,6 +22,8 @@ export const UPGRADES = [
   { id: 'rage', name: '분노 회로', text: '체력이 절반 아래로 내려가면 공격력이 30% 오릅니다.', type: 'guard', up: ['공격력이 45% 오릅니다.', '공격력이 60% 오릅니다.'], icon: i('<path d="M5 6l14 8h10l14-8-3 14 4 8-9 3-3 13H16l-3-13-9-3 4-8zm9 15 2 6 7-2zm20 0-9 4 7 2zM18 34v5h12v-5z" fill-rule="evenodd"/>') },
   { id: 'phoenix', name: '비상 전원', text: '쓰러질 공격을 맞으면 체력 30%로 버팁니다. 단계마다 한 번.', type: 'guard', up: ['체력 50%로 버팁니다.', '체력 70%로 버팁니다.'], icon: i('<path d="M17 3h14v5h5v37H12V8h5zm9 10-10 15h7l-2 12 11-16h-8z" fill-rule="evenodd"/>') },
   { id: 'blast', name: '연쇄 폭발', text: '쓰러진 적이 폭발해 주변 적에게 피해를 줍니다.', type: 'blade', up: ['폭발이 커지고 피해가 1.5배입니다.', '폭발이 아주 커지고 피해가 두 배입니다.'], icon: i('<path d="m24 2 5 11 10-6-4 11 11 3-10 6 7 10-12-2-1 11-6-9-8 8v-12L4 34l7-9-9-7 11-1L10 6l10 7z"/>') },
+  // what it is called and does depends on who wears it: see sigs.js
+  { id: 'sig', name: '전용 장비', text: '이 영웅만 쓸 수 있는 장비입니다.', type: 'sig', up: ['더 강해집니다.', '아주 강해집니다.'], icon: i('<path d="M24 3l6 14 15 2-11 10 3 15-13-8-13 8 3-15L3 19l15-2z"/>') },
 ];
 // Repeatable parts, offered once everything above is fully grown.
 const ic = id => UPGRADES.find(u => u.id === id).icon;
@@ -29,7 +32,7 @@ export const PARTS = [
   { id: '+hp', name: '장갑 부품', text: '최대 체력이 25 늘고, 늘어난 만큼 회복합니다. 여러 번 붙일 수 있습니다.', icon: ic('armor') },
   { id: '+fix', name: '전체 수리', text: '체력을 모두 회복합니다.', icon: ic('nano') },
 ];
-export const byId = id => UPGRADES.find(u => u.id === id);
+export const byId = id => UPGRADES.find(u => u.id === id), modOf = (id, hero) => id === 'sig' ? { ...byId(id), name: ownOf(hero).name, text: ownOf(hero).text, up: ownOf(hero).up } : byId(id);
 
 export const TOP = 3; // how far one module can grow
 // Two modules that do something new together.

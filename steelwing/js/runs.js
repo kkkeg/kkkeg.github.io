@@ -21,7 +21,7 @@ export const ROOMS = {
 };
 export const KINDS_OF_ROOM = Object.keys(ROOMS);
 // two doors after the first and second rooms; someone badly hurt always sees the shelter
-export function twoDoors(hurt) { const a = ['rest', 'danger', 'supply'].map(k => [Math.random() + (k === 'rest' && hurt ? 1 : 0), k]).sort((p, q) => q[0] - p[0]).slice(0, 2).map(p => p[1]); return Math.random() < .5 ? a : a.reverse(); }
+export function twoDoors(hurt, rnd = Math.random, dry) { const a = (dry ? ['danger', 'supply'] : ['rest', 'danger', 'supply']).map(k => [rnd() + (k === 'rest' && hurt ? 1 : 0), k]).sort((p, q) => q[0] - p[0]).slice(0, 2).map(p => p[1]); return rnd() < .5 ? a : a.reverse(); }
 // `lord`: the letter of the big one who comes with the last wave on the hardest level
 export const wavesFor = (ws, kind, tier, lord) => kind === 'rest' ? ws.slice(0, 1) : kind === 'danger' ? [...ws, tier ? 'A C' : 'A b1'] : lord ? ws.map((w, i) => i === ws.length - 1 ? w + ' ' + lord : w) : ws;
 // the workshop: bought with parts, kept for good

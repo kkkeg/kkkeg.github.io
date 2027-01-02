@@ -10,10 +10,11 @@ const song = (id, boss) => ({ root: MUSIC[id][0], bpm: MUSIC[id][1], pat: MUSIC[
 // ---- HUD ----
 const side = f => F.p[0] === f ? 0 : 1, comboT = [0, 0], tagT = [0, 0], sgxT = [0, 0];
 const quietUi = () => ['title', 'select', 'online'].includes(S.mode);
+const SGS = { gen: '장풍 지우고 강해짐', saber: '장풍 반사 · 받아치기', sniper: '투명 · 빨라짐', burger: '체력 회복', rex: '단단 · 불태우기', forest: '지뢰 설치', titan: '모든 공격 막기', daisy: '느려지는 안개', witch: '장풍 막는 고리', tree: '돌로 굳히기', abyss: '중력 · 느려짐', k2: '장풍 막는 회오리', k3: '상대가 느려짐', eyes: '감시 눈이 공격', ecl: '기력 빼앗기', cube: '방어 깨기', dragon: '체력이 차오름', chi: '셋 중 하나 강화', meg: '체력 쓰고 광란', pri: '얼려 가두기', vik: '체력·기력 깎는 저주', cas: '성벽으로 막기' };
 const UI = {
   tag(f, t) { if (quietUi()) return; const i = side(f), e = $('tag' + i); e.textContent = t; e.hidden = false; restart(e); clearTimeout(tagT[i]); tagT[i] = setTimeout(() => e.hidden = true, 1100); },
   combo(f, n = f.combo, dmg = f.comboDmg) { if (quietUi() || n < 2) return; const i = side(f), e = $('combo' + i); e.firstElementChild.textContent = n; e.lastElementChild.textContent = '피해 ' + Math.round(dmg); e.hidden = false; restart(e.firstElementChild); clearTimeout(comboT[i]); comboT[i] = setTimeout(() => e.hidden = true, 1700); },
-  explain(f) { if (quietUi()) return; const i = side(f), e = $('sgx' + i), m = f.mv.sg; e.firstElementChild.textContent = m.name; e.lastElementChild.textContent = m.tip; e.hidden = false; restart(e); clearTimeout(sgxT[i]); sgxT[i] = setTimeout(() => e.hidden = true, 3200); },
+  explain(f) { if (quietUi()) return; const i = side(f), e = $('sgx' + i); e.textContent = SGS[f.c.id] || ''; e.hidden = false; restart(e); clearTimeout(sgxT[i]); sgxT[i] = setTimeout(() => e.hidden = true, 2400); },
   comboEnd() { },
   bump(f, pow) { if (quietUi() || calm) return; const e = $('hp' + side(f)).parentNode; e.style.setProperty('--b', [2, 3, 5, 9, 13][pow] + 'px'); e.classList.remove('bump'); e.offsetWidth; e.classList.add('bump'); },
   cutin(f, name) { if (quietUi()) return; Snd.say(f.c.id, side(f)); const e = $('cutin'); e.className = side(f) ? 'r' : ''; $('cutImg').src = thumbs[f.c.id]; $('cutName').textContent = name; e.hidden = false; restart(e); setTimeout(() => e.hidden = true, 1080); },

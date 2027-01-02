@@ -15,9 +15,10 @@ const RK = KINDS_OF_ROOM, r0 = w => num(w.r, 0, 4) | 0;
 const SHOT = { orb: { y: 1.15, r: .32, T: 3, soft: true }, eye: { y: .95, r: .34, T: 5, soft: true }, saw: { y: .8, r: .6, T: 4, bounce: 1 }, cres: { y: 1, r: .55, T: 3 }, ice: { y: 1, r: .36, T: 2.6, soft: true }, axe: { y: .9, r: .6, T: 3.4, bounce: 1 } }, CAP = 64; // added to the number of a captain
 const num = (v, a = -1e4, b = 1e4) => { v = +v; return v > a ? v < b ? v : b : a; }; // also turns NaN into a
 import { clean } from './saves.js';
+import { float, quake } from './kit.js';
 import { LEVELS } from './options.js';
 export const nick = s => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim().slice(0, 10) || '친구';
-export const DUEL_OFF = new Set(['bolt', 'blast', 'nano']), ARENA = [0, 1, 3, 2, 0];
+export const DUEL_OFF = new Set(['bolt', 'blast', 'nano', 'orbit', 'drone', 'trail', 'mine', 'crit', 'phoenix']), ARENA = [0, 1, 3, 2, 0];
 
 class Ally extends Hero {
   constructor(G, id, peer, name, foe) {
@@ -36,6 +37,7 @@ class Ally extends Hero {
     if (hypot(this.nx - this.pos.x, this.nz - this.pos.z) > 4) this.pos.set(this.nx, 0, this.nz);
   }
   strike() {
+    if (this.atk === 3 && this.has('quake')) quake(this, false);
     if (this.K.gunner) { this.fire(false); if (this.atk === 3 && this.has('wave')) this.G.shoot({ own: true, fake: true, x: this.pos.x, y: 1, z: this.pos.z, yaw: this.yaw, v: 13, r: 1.05, dmg: 0, T: .85, pierce: true, kind: 'wave', c: this.slashC }); return; } if (this.K.salvo && this.atk === 3) this.salvo(this.yaw, false);
     const G = this.G, n = this.atk, big = n === 3, x = this.pos.x, z = this.pos.z; G.fx.slash(x, 1.15, z, this.yaw, (this.reach + (big ? .35 : 0)) * 1.05, n === 2 ? -1 : 1, big ? 0 : n === 2 ? -.22 : .22, this.slashC, big ? .3 : .22); sfx('swing');
     if (big && this.has('wave')) G.shoot({ own: true, fake: true, x, y: 1, z, yaw: this.yaw, v: 13, r: 1.05, dmg: 0, T: .85, pierce: true, kind: 'wave', c: this.slashC });
@@ -47,6 +49,7 @@ class Ally extends Hero {
     if (this.spT > 0) { this.spT -= dt; if (this.spT < .75 && !this.spDone) { this.spDone = true; unleash(G, this, false); } }
     if (this.K.shells && G.state === 'play' && !this.dead && (this.shT -= dt) <= 0) { const e = this.foe ? G.hero : G.nearest(this.pos, 11), ok = e && !e.dead && hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 11; this.shT = ok ? this.K.shells : .3; if (ok) this.salvo(atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z), false); }
     if (this.has('cannon') && G.state === 'play' && !this.dead && (this.gunT -= dt) <= 0) { const e = this.foe ? G.hero : G.nearest(this.pos, 12); if (e && !e.dead && hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < 12) { this.gunT = 1.35; this.recoil = 1; for (const s of [1, -1]) { const x = this.pos.x + cos(this.yaw) * .32 * s, z = this.pos.z - sin(this.yaw) * .32 * s; G.shoot({ own: true, fake: true, x, y: 1.9, z, yaw: atan2(e.pos.x - x, e.pos.z - z), v: 15, r: .4, dmg: 0, T: 1.1, kind: 'bolt', c: 0x7af0ff }); } } else this.gunT = .3; }
+    float(this, dt); if (this.kit?.np && !this.foe && G.state === 'play' && !this.dead && (this.kit.podT -= dt) <= 0) { const e = G.nearest(this.pos, 10); this.kit.podT = e ? .8 : .3; if (e) { const yaw = this.kit.look = atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z); G.shoot({ own: true, fake: true, x: this.pos.x, y: 2, z: this.pos.z, yaw, v: 18, r: .38, dmg: 0, T: .8, kind: 'bolt', c: 0x8dffb0 }); } }
     this.pose(dt, 0); this.c.root.position.copy(this.pos); this.c.root.rotation.y = this.yaw; this.c.u.uFlash.value = this.flash * .7; this.core.material.opacity = .45;
   }
 }

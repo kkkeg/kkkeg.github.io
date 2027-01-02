@@ -1,4 +1,5 @@
 // All sound is synthesised; nothing is downloaded.
+import { TUNES } from './tunes.js';
 let ac = null, out, mus, noiseBuf, on = true, timer = 0, step = 0, mood = 'calm', nextT = 0;
 export function startAudio() {
   if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
@@ -49,25 +50,32 @@ const S = {
 };
 const last = {};
 export function sfx(n) { if (!ac || !on || ac.state !== 'running') return; const t = ac.currentTime; if (t - (last[n] || -1) < .045) return; last[n] = t; S[n](); }
-// A small step sequencer; the mood decides tempo, bass line and how many voices play.
-const M = {
-  calm: { bpm: 84, bass: [38, 0, 0, 0, 38, 0, 45, 0, 34, 0, 0, 0, 41, 0, 0, 0], lead: [62, 0, 69, 0, 0, 65, 0, 0, 60, 0, 65, 0, 0, 69, 0, 0], drum: 0 },
-  fight: { bpm: 132, bass: [38, 38, 50, 38, 38, 48, 38, 50, 34, 34, 46, 34, 36, 36, 48, 43], lead: [0, 0, 62, 0, 65, 0, 0, 69, 0, 0, 67, 0, 65, 0, 64, 0], drum: 1 },
-  boss: { bpm: 148, bass: [33, 33, 45, 33, 34, 34, 46, 34, 33, 33, 45, 33, 39, 39, 38, 36], lead: [57, 0, 58, 57, 0, 0, 64, 0, 63, 0, 57, 0, 58, 0, 52, 0], drum: 2 },
-};
-const hz = m => 440 * 2 ** ((m - 69) / 12);
+// A step sequencer. The place decides the tune (tunes.js), the mood how much of it is played: `calm` is the tune alone at
+// half the pace, `fight` adds bass and drums, `boss` is faster, lower and takes the second melody. `heat` comes with a boss's rage.
+let tune = TUNES.title, heat = false;
+export function setTune(k) { const t = typeof k === 'number' ? TUNES.s[k] : TUNES[k]; if (!t || t === tune) return; tune = t; step = 0; }
+export function setHeat(v) { heat = v; }
+const hz = m => 440 * 2 ** ((m - 69) / 12), deg = c => c === '-' ? -1 : parseInt(c, 36), note = (t, d) => t.key + t.sc[d % t.sc.length] + 12 * (d / t.sc.length | 0);
+function choir(t, d, len, at) { // many voices far away
+  const T0 = ac.currentTime + at, f = ac.createBiquadFilter(), a = ac.createGain(); f.type = 'lowpass'; f.frequency.value = 760; a.gain.setValueAtTime(.0001, T0); a.gain.linearRampToValueAtTime(.085, T0 + len * .3); a.gain.linearRampToValueAtTime(.0001, T0 + len * 1.1); f.connect(a); a.connect(mus);
+  for (const q of [0, 2, 4]) for (const e of [-7, 6]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(note(t, d + q) + 12); o.detune.value = e; o.connect(f); o.start(T0); o.stop(T0 + len * 1.15); }
+}
+function play(t, md, n, at, d) { // one sixteenth
+  const i = n % 16, bar = (n / 16 | 0) % 4, root = t.prog[bar], war = md !== 'calm', boss = md === 'boss';
+  const b = war ? deg(t.bass[i]) : i === 0 || i === 8 ? i ? 4 : 0 : -1; if (b >= 0) { const f = hz(note(t, root + b) - (boss && t.key > 36 ? 12 : 0)); tone(f, f, d * (war ? 1.7 : 5), war ? t.low : 'triangle', war ? t.low === 'sawtooth' ? .15 : .32 : .28, at, mus); }
+  const second = boss ? n % 64 >= 32 || n % 128 < 64 : n % 128 >= 96, l = deg((second ? t.hook : t.tune)[n % 32]); if (l >= 0) { const f = hz(note(t, l) + (t.key < 37 ? 24 : 12)), g = t.lead === 'triangle' ? .17 : t.lead === 'square' ? .06 : .07; tone(f, f, d * (war ? 2.6 : 4), t.lead, war ? g : g * .8, at, mus); if (boss) tone(f / 2, f / 2, d * 2.2, 'triangle', .09, at, mus); }
+  if (!war && i % 4 === 2) { const f = hz(note(t, root + [0, 2, 4, 2][i >> 2]) + 12); tone(f, f, d * 3, 'sine', .07, at, mus); }
+  if (t.choir && i === 0) choir(t, root, d * 16, at); if (!war) return; const [K, S2, H] = t.kit, hit = (p, f) => { const c = p[i]; if (c !== '-') f(c === 'x' ? 1 : .5); };
+  hit(K, v => { tone(130, 40, .16, 'sine', .7 * v, at, mus); if (boss && t.choir) tone(64, 30, .5, 'sine', .5 * v, at, mus); }); hit(S2, v => noise(1900, 900, .13, .4 * v, .6, 'bandpass', at, mus)); hit(H, v => noise(8000, 7000, .03, .1 * v, 1, 'highpass', at, mus)); if (boss && i % 4 === 2) noise(9000, 8000, .03, .07, 1, 'highpass', at, mus); if (boss && heat && i % 2) tone(hz(note(t, root)), hz(note(t, root)), d, 'square', .05, at, mus);
+}
+const pace = (t, md) => 15 / (t.bpm * (md === 'calm' ? .62 : md === 'boss' ? heat ? 1.2 : 1.08 : 1));
 function music() {
   if (ac.state !== 'running') { nextT = ac.currentTime + .1; return; }
   if (nextT < ac.currentTime - .3) nextT = ac.currentTime + .05;
-  while (nextT < ac.currentTime + .18) {
-    const m = M[mood], i = step % 16, at = Math.max(0, nextT - ac.currentTime), d = 60 / m.bpm / 4 * (m.drum ? 1 : 2);
-    if (m.bass[i]) tone(hz(m.bass[i]), hz(m.bass[i]), d * 1.7, m.drum ? 'sawtooth' : 'triangle', m.drum ? .16 : .3, at, mus);
-    if (m.lead[i]) tone(hz(m.lead[i]), hz(m.lead[i]), d * 2.6, 'triangle', .15, at, mus);
-    if (m.drum) {
-      if (i % 8 === 0 || (m.drum > 1 && i % 8 === 6)) tone(130, 40, .16, 'sine', .7, at, mus);
-      if (i % 8 === 4) noise(1900, 900, .13, .4, .6, 'bandpass', at, mus);
-      if (i % 2 === 0) noise(8000, 7000, .03, .1, 1, 'highpass', at, mus);
-    }
-    step++; nextT += d;
-  }
+  while (nextT < ac.currentTime + .18) { const d = pace(tune, mood); play(tune, mood, step, Math.max(0, nextT - ac.currentTime), d); step++; nextT += d; }
+}
+// the same notes written into an OfflineAudioContext, to listen to a tune without playing it
+export function score(ctx, k, md, secs, hot = false) {
+  const was = [ac, out, mus, noiseBuf, heat], t = typeof k === 'number' ? TUNES.s[k] : TUNES[k]; ac = ctx; heat = hot; out = ctx.createGain(); out.gain.value = .5; out.connect(ctx.destination); mus = ctx.createGain(); mus.gain.value = .32; mus.connect(out); noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const q = noiseBuf.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1;
+  const d = pace(t, md); for (let n = 0; n * d < secs; n++) play(t, md, n, n * d, d); [ac, out, mus, noiseBuf, heat] = was;
 }

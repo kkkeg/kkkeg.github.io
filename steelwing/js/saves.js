@@ -11,6 +11,7 @@ export function shelf(store, check) { // check(r): brings an old save up to date
     all: k => read(k).sort((p, q) => (q.t || 0) - (p.t || 0)),
     get: (k, key) => read(k).find(r => r.key === key) || null,
     put(k, r) { write(k, [...read(k).filter(q => q.key !== r.key), { ...r, t: Date.now() }]); },
+    merge(k, list) { const now = read(k), add = list.filter(r => check(r) && !now.some(q => q.key === r.key && (q.t || 0) >= (r.t || 0))); if (add.length) write(k, [...now.filter(q => !add.some(r => r.key === q.key)), ...add]); return add.length; }, // saves from a backup
     del(k, key) { write(k, read(k).filter(q => q.key !== key)); },
   };
 }

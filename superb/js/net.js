@@ -4,7 +4,7 @@ const ONE_TRY = /webrtc|negotiation|connection-closed/; // one failed attempt, n
 const Net = {
   get gap() { return this.ctl && this.ctl.relay ? 75 : 30; },
   repAt: 0, on: false, host: false, lost: true, away: false, code: '', rtt: 0, heard: 0, snapAt: 0, seq: 0, seen: 0, pick: [null, null], again: [false, false], inp: { x: 0, y: 0, g: false }, jumpAt: -9, sent: '',
-  ID: 'supersteelb-fight23-', ok: typeof RTCPeerConnection === 'function' && typeof Peer === 'function',
+  ID: 'supersteelb-fight24-', ok: typeof RTCPeerConnection === 'function' && typeof Peer === 'function',
 
   // ---- Lobby ----
   open() { Snd.init(); S.mode = 'online'; screen('online'); this.lobby(true); if (!this.ok) this.say('이 화면에서는 폰끼리 연결할 수 없습니다. 크롬이나 사파리에서 직접 열어 주세요.'); },
@@ -92,7 +92,7 @@ function duel(a, b) { S.picks = [a, b]; Net.again = [false, false]; match(); }
 // Everything the host shows or plays once is repeated on the guest. Nested calls travel with the outer one.
 const WIRE = {}; let nest = 0;
 function wire(o, names, pre = '') { for (const n of names) { const fn = o[n]; WIRE[pre + n] = o; o[n] = function (...a) { if (Net.on && Net.host && !nest) Net.q.push([pre + n, ...a.map(v => v === F.p[0] ? { p: 0 } : v === F.p[1] ? { p: 1 } : v)]); nest++; try { return fn.apply(this, a); } finally { nest--; } }; } }
-wire(window, ['sfx', 'splash', 'smash', 'impact', 'burst', 'dustAt', 'blast', 'flash', 'flameFx', 'blinkFx', 'guardFx', 'airRing', 'duel', 'round', 'beginFight', 'timeUp', 'endRound', 'big', 'hudStart']); wire(UI, ['tag', 'combo', 'cutin', 'ko'], 'UI.');
+wire(window, ['sfx', 'splash', 'smash', 'impact', 'burst', 'dustAt', 'blast', 'flash', 'flameFx', 'blinkFx', 'guardFx', 'airRing', 'duel', 'round', 'beginFight', 'timeUp', 'endRound', 'big', 'hudStart']); wire(UI, ['tag', 'combo', 'cutin', 'ko', 'explain'], 'UI.');
 document.addEventListener('visibilitychange', () => { if (Net.on) Net.send({ c: 'away', v: document.hidden }); else if (!document.hidden && Net.peer && Net.peer.disconnected) Net.revive(Net.peer); if (!document.hidden && Net.peer) { if (Net.road) Net.road.wake(); Net.wakeful(); } });
 addEventListener('pagehide', () => { if (Net.on) Net.send({ c: 'away', v: true }); });
 

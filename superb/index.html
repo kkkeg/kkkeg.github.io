@@ -63,7 +63,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .sg.full{animation:fl .4s infinite alternate}.sg.full b{background:linear-gradient(#ffe79a,#f0a41c)}@keyframes fl{to{filter:brightness(1.35)}}
 .combo{position:absolute;top:27%;text-shadow:0 3px 8px #000;line-height:1}.combo b{display:inline-block;font:400 74px/1 "Black Han Sans",sans-serif;color:var(--gold);animation:hit .16s both}.combo span{font:400 26px/1 "Black Han Sans",sans-serif}.combo i{display:block;font-style:normal;font-weight:700;font-size:15px;margin-top:4px}
 #combo0{left:clamp(14px,4vw,60px)}#combo1{right:clamp(14px,4vw,60px);text-align:right}@keyframes hit{from{transform:scale(1.7)}}.bump{animation:bump .26s linear}@keyframes bump{15%{transform:translate(var(--b),calc(var(--b)*-.5))}35%{transform:translate(calc(var(--b)*-.8),calc(var(--b)*.4))}60%{transform:translate(calc(var(--b)*.45),0)}80%{transform:translate(calc(var(--b)*-.2),0)}}
-.tag{position:absolute;top:104px;font-size:24px;padding:5px 16px 7px;background:#1d1129e6;border-radius:4px;animation:tg 1.1s both}#tag0{left:clamp(8px,2vw,28px)}#tag1{right:clamp(8px,2vw,28px)}@keyframes tg{0%{opacity:0;transform:translateY(8px)}12%,80%{opacity:1;transform:none}to{opacity:0}}
+.tag{position:absolute;top:104px;font-size:24px;padding:5px 16px 7px;background:#1d1129e6;border-radius:4px;animation:tg 1.1s both}.sgx{position:absolute;top:152px;width:min(46vw,290px);box-sizing:border-box;padding:7px 11px 9px;background:#1d1129e6;border:1px solid #ffe08a66;border-radius:6px;pointer-events:none;animation:sgxin .18s}.sgx[hidden]{display:none}.sgx b{display:block;font:400 17px/1.2 "Black Han Sans",sans-serif;color:var(--gold)}.sgx p{margin:3px 0 0;font:600 12.5px/1.45 sans-serif;color:#fff;word-break:keep-all}#sgx0{left:clamp(8px,2vw,28px)}#sgx1{right:clamp(8px,2vw,28px)}@keyframes sgxin{from{opacity:0;transform:translateY(-6px)}}
+#tag0{left:clamp(8px,2vw,28px)}#tag1{right:clamp(8px,2vw,28px)}@keyframes tg{0%{opacity:0;transform:translateY(8px)}12%,80%{opacity:1;transform:none}to{opacity:0}}
 #big{position:absolute;inset:36% 0 auto;text-align:center;font-size:clamp(60px,17vmin,150px);text-shadow:0 6px 0 var(--red),0 12px 30px #000;animation:pop .22s both}@keyframes pop{from{opacity:0;transform:scale(2.2)}}
 #cutin{position:absolute;inset:auto 0 8%;height:min(21%,130px);background:linear-gradient(90deg,var(--red) 55%,#d81f2a00);overflow:hidden;animation:cut 1.05s both;display:flex;align-items:center;gap:20px}#cutin.r{flex-direction:row-reverse;background:linear-gradient(270deg,var(--blue) 55%,#1c4fc400)}
 #cutImg{height:240%;transform:translateY(6%);aspect-ratio:1;object-fit:cover;flex:none;-webkit-mask:linear-gradient(90deg,#000 70%,transparent);mask:linear-gradient(90deg,#000 70%,transparent)}.r #cutImg{-webkit-mask:linear-gradient(270deg,#000 70%,transparent);mask:linear-gradient(270deg,#000 70%,transparent)}#cutName{font-size:clamp(32px,9vmin,84px);text-shadow:0 4px 0 #0007}
@@ -89,7 +90,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @media(max-width:700px){#select{grid-template:"head" auto "gap" 1fr "info" auto "grid" auto/minmax(0,1fr);padding:16px 16px 14px}#info{padding:12px 16px 14px}#top{text-align:center}#cName{display:inline;font-size:28px;margin-right:10px}#cKind{margin:0 0 4px;font-size:14px}#cLine{margin:0 0 6px;font-size:15px}#info ul{gap:2px;font-size:15px}#pickRow{margin-top:10px;justify-content:center}#grid{grid-template-columns:repeat(7,minmax(0,44px));gap:4px}#grid em{font-size:12px;line-height:1.35}#select{padding-inline:8px}#diff button{padding:8px 11px}
 .pl img{width:42px;height:42px}.nm{font-size:14px;gap:5px}.wn i{width:10px;height:10px}.bar{height:17px}#bars{gap:6px}#time{font-size:32px;min-width:44px}#list{grid-template-columns:1fr}.touch #keys{display:none}}
 @media(max-height:480px){#title h1{font-size:40px}#title p{margin-top:4px}.menu{gap:8px}#select{grid-template:"head info" auto "gap info" 1fr "grid grid" auto/1fr minmax(0,320px);padding:10px 16px}#info{padding:10px 14px}#cName{font-size:28px}#cKind{margin:4px 0}#cLine{margin:0 0 4px;font-size:14px}#info ul{gap:2px;font-size:14px}#pickRow{margin-top:8px}#grid{grid-template-columns:repeat(17,minmax(0,40px));gap:4px}#grid em{font-size:12px;line-height:1.3}.sheet{gap:8px}#list{font-size:14px;gap:2px 20px}}
-.touch #keys{display:none}@media(pointer:coarse){#mVersus{display:none}}
+.touch #keys{display:none}@media(pointer:coarse){#mVersus{display:none}}@media(orientation:landscape) and (max-height:480px){.sgx{top:auto;bottom:8px;width:min(190px,calc((100vw - 420px)/2));padding:5px 8px 7px}.sgx b{font-size:15px}.sgx p{font-size:11.5px}#sgx0{left:172px}#sgx1{right:auto;left:calc(180px + min(190px,(100vw - 420px)/2))}}
 @media(prefers-reduced-motion:reduce){.sg.full,#bU.ready,#vsA,#vsB,.combo b,#big{animation:none}}
 @media(max-width:700px){#pause{gap:10px;padding:12px 14px}#pause h2{font-size:36px}#list{gap:4px;font-size:14px;line-height:1.35}#list b{flex-basis:6.6em}}</style>
 </head>
@@ -105,7 +106,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   </div>
   <div class="sg" id="sg0"><b id="mt0"></b></div><div class="sg" id="sg1"><b id="mt1"></b></div>
   <div class="combo" id="combo0" hidden><b></b> <span>연타</span><i></i></div><div class="combo" id="combo1" hidden><b></b> <span>연타</span><i></i></div>
-  <div class="tag f" id="tag0" hidden></div><div class="tag f" id="tag1" hidden></div>
+  <div class="tag f" id="tag0" hidden></div><div class="tag f" id="tag1" hidden></div><div class="sgx" id="sgx0" hidden><b></b><p></p></div><div class="sgx" id="sgx1" hidden><b></b><p></p></div>
   <div id="cutin" hidden><img id="cutImg" alt=""><div id="cutName" class="f"></div></div>
   <div id="ping"></div><div id="note" role="status" hidden></div>
   <div id="big" class="f" role="status" hidden></div>
@@ -127,7 +128,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   <h2>친구와 대전</h2>
   <div id="oMenu"><button class="go net" id="oMake">방 만들기</button><form id="oForm"><label for="oInput">초대받은 방 번호</label><div class="row"><input id="oInput" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="6자리"><button class="go">들어가기</button></div></form></div>
   <div id="oRoom" hidden><div>방 번호</div><div id="oCode" class="f"></div><div class="row"><button class="go net" id="oInvite">친구 초대하기</button><button class="alt" id="oCancel">방 닫기</button></div></div>
-  <p id="oText" role="status"></p><button class="alt" id="oBack">처음 화면</button><small id="oVer">파일 버전 47 (두 폰이 같아야 합니다)</small>
+  <p id="oText" role="status"></p><button class="alt" id="oBack">처음 화면</button><small id="oVer">파일 버전 48 (두 폰이 같아야 합니다)</small>
 </section>
 <section id="result" class="sheet" hidden><h2 id="rHead"></h2><p id="rText"></p><div class="row"><button class="go" id="rGo"></button><button class="alt" id="rAlt">캐릭터 변경</button><button class="alt" id="rHome">처음 화면</button></div></section>
 <div id="load"><h2>마왕 대격투</h2><div><b id="loadBar"></b></div><div id="loadText">경기장을 준비하는 중입니다</div></div>

@@ -551,13 +551,20 @@ function openRound(next) {
   clock = 0; phase = 'Playing'; left = C.ROUND_TIME; held = null; me.noteReady = 0; release(); drawHeld();
   prep = C.PREP_TIME + .01; $('cam').hidden = false; document.body.classList.add('prep'); drawTell(); updatePrep(.02);
 }
+/* 화면 한가운데 커다란 숫자 */
+function bigCount(x) {
+  const c = $('count'); clearTimeout(bigCount.t); c.hidden = !x; if (!x) return;
+  const b = c.firstElementChild; b.textContent = x; c.className = x === '시작!' ? 'go2' : x <= 3 ? 'soon' : '';
+  b.style.animation = 'none'; b.offsetWidth; b.style.animation = ''; // 숫자가 바뀔 때마다 통통 튀게
+  if (x === '시작!') bigCount.t = setTimeout(() => c.hidden = true, 800);
+}
 /* 준비 시간: 모두 멈춰 있고 화면만 맞춰요. 아직 준비 중이면 true */
 function updatePrep(dt) {
   if (prep <= 0) return false; const was = Math.ceil(prep); prep = Math.max(0, prep - dt);
-  if (prep > 0) { if (Math.ceil(prep) !== was) { ping(660, .1, .1); banner(); } return true; }
+  if (prep > 0) { if (Math.ceil(prep) !== was) { ping(660, .15, .12); bigCount(Math.ceil(prep)); banner(); } return true; }
   endPrep(); return true;
 }
-function endPrep() { prep = 0; dragId = null; document.body.classList.remove('prep'); $('cam').hidden = $('lesson').hidden = true; if (phase === 'Playing') ping(990, .2, .35); drawTell(); banner(); }
+function endPrep() { prep = 0; dragId = null; document.body.classList.remove('prep'); $('cam').hidden = $('lesson').hidden = true; if (phase === 'Playing') ping(990, .2, .35); bigCount(phase === 'Playing' ? '시작!' : ''); drawTell(); banner(); }
 function begin() {
   if (isGuest()) return; wakeAudio();
   const other = C.CLASSES.filter(c => c !== lastLesson), wish = C.CLASSES.find(c => c.id === save.lesson);
@@ -592,7 +599,7 @@ function banner() {
   const b = $('banner'), t = teacher.state; let x = '🔔 쉬는 시간', c = '#767488';
   if (phase === 'Playing') {
     if (net && net.wait) x = '⏳ 방장을 기다리는 중…';
-    else if (prep > 0) { x = '🎥 화면을 맞춰요! ' + Math.ceil(prep); c = '#3a7ae2'; }
+    else if (prep > 0) { x = '🎥 내 화면을 맞춰요!'; c = '#3a7ae2'; }
     else if (me.detained) x = '🙋 복도에서 반성 중…';
     else if (t === 'Watch') { x = me.guilty ? '👀 얼음! 누가 봤을지도…' : '👀 얼음! 움직이지 마!'; c = '#e2343e'; }
     else if (boss.state === 'Here') { x = '👠 교장 선생님! 장난 멈춰!'; c = '#7a3ebe'; }

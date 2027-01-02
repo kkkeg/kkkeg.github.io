@@ -4,7 +4,7 @@ const ONE_TRY = /webrtc|negotiation|connection-closed/; // one failed attempt, n
 const Net = {
   get gap() { return this.ctl && this.ctl.relay ? 75 : 30; },
   repAt: 0, on: false, host: false, lost: true, away: false, code: '', rtt: 0, heard: 0, snapAt: 0, seq: 0, seen: 0, pick: [null, null], again: [false, false], inp: { x: 0, y: 0, g: false }, jumpAt: -9, sent: '',
-  ID: 'supersteelb-fight20-', ok: typeof RTCPeerConnection === 'function' && typeof Peer === 'function',
+  ID: 'supersteelb-fight21-', ok: typeof RTCPeerConnection === 'function' && typeof Peer === 'function',
 
   // ---- Lobby ----
   open() { Snd.init(); S.mode = 'online'; screen('online'); this.lobby(true); if (!this.ok) this.say('이 화면에서는 폰끼리 연결할 수 없습니다. 크롬이나 사파리에서 직접 열어 주세요.'); },

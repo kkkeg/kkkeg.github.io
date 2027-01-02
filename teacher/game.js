@@ -23,7 +23,7 @@ const LEVELS = {
 };
 
 /* ───────── 저장 (이 휴대폰에만) ───────── */
-const save = { coins: 0, owned: {}, equipped: {}, stats: {}, level: 'normal', lesson: 'random', name: '' };
+const save = { coins: 0, owned: {}, equipped: {}, stats: {}, level: 'normal', lesson: 'random', name: '', view: {} };
 try { Object.assign(save, JSON.parse(localStorage.getItem('teacher-sneak') || '{}')); } catch (e) {}
 for (const cat of C.SHOP_ORDER) {
   save.owned[C.SHOP[cat][0].id] = true;
@@ -85,7 +85,7 @@ function textTexture(x, w, h, c, bubble) {
 }
 function sprite(w, h, parent, y) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
-  s.scale.set(w, h, 1); s.position.y = y; s.visible = false; parent.add(s);
+  s.scale.set(w, h, 1); s.w = w; s.h = h; s.position.y = y; s.visible = false; parent.add(s);
   s.say = (x, c = '#3a3042', bg) => { s.visible = !!x; if (x) { const t = textTexture(x, w, h, c, bg); if (s.material.map !== t) { s.material.map = t; s.material.needsUpdate = true; } } };
   return s;
 }
@@ -161,7 +161,7 @@ function buildTeacher() {
     if (['Body', 'LeftArm', 'RightArm'].includes(p.n)) teacher.dress.push(m); if (p.n === 'Skirt') teacher.skirt.push(m);
   }
   teacher.home = root; teacher.group.position.set(root[0], root[1], root[2]); scene.add(teacher.group);
-  teacher.bubble = sprite(12, 2.4, teacher.group, 7);
+  teacher.bubble = sprite(16, 3.2, teacher.group, 7.4);
 }
 
 /* 교장 선생님 + 과학 시간 연기 */
@@ -197,8 +197,8 @@ function makeStudent(name, shirt, hair) {
   }
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: color('#ffc42e'), transparent: true, depthWrite: false })); ring.position.y = .08; g.add(ring);
   scene.add(g);
-  const tag = sprite(4.4, 1, g, 6.7), title = sprite(6.4, .95, g, 7.75);
-  return { name, botName: name, me: false, bot: true, remote: false, look: { snack: 'cookie', dance: 'dance1', desk: 'wood', title: '' }, warp: 0, shirt, hair, g, body, limbs, ring, tag, title, emoji: sprite(2.8, 2.8, g, 8.7), t: Math.random() * 9 };
+  const tag = sprite(6.2, 1.41, g, 6.9), title = sprite(8, 1.19, g, 8.3);
+  return { name, botName: name, me: false, bot: true, remote: false, look: { snack: 'cookie', dance: 'dance1', desk: 'wood', title: '' }, warp: 0, shirt, hair, g, body, limbs, ring, tag, title, emoji: sprite(3.8, 3.8, g, 9.5), t: Math.random() * 9 };
 }
 function pose(s, dt) {
   s.t += dt; const L = s.limbs, t = s.t; let la = 0, ra = 0, ll = 0, rl = 0, lz = 0, rz = 0, y = 0, tilt = 0, spin = 0;
@@ -249,7 +249,7 @@ function dress(s) {
 }
 function setMe(i) {
   me = students[i];
-  for (const s of students) { s.me = s === me; s.ring.visible = s.me; s.emoji.position.y = s.me ? 9.6 : 8.7; dress(s); }
+  for (const s of students) { s.me = s === me; s.ring.visible = s.me; s.emoji.position.y = s.me ? 10.6 : 9.5; dress(s); }
 }
 const emote = (s, x) => { s.em = x; s.emoji.say(x); };
 const ground = s => s.y = !s.detained && Math.abs(s.x) < 25.5 && s.z < -20.5 ? .6 : 0;
@@ -658,9 +658,24 @@ document.querySelectorAll('#acts button').forEach(b => {
 });
 function release() { stick.id = null; stick.x = stick.y = 0; $('stick').hidden = true; }
 const view = $('view');
-view.addEventListener('pointerdown', e => { if (stick.id !== null || phase !== 'Playing') return; e.preventDefault(); try { view.setPointerCapture(e.pointerId); } catch (x) {} Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); $('stick').style.left = e.clientX + 'px'; $('stick').style.top = e.clientY + 'px'; $('stick').firstElementChild.style.transform = ''; $('stick').hidden = false; });
-view.addEventListener('pointermove', e => { if (e.pointerId !== stick.id) return; let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y), m = 42; if (d > m) { x *= m / d; y *= m / d; } stick.x = x / m; stick.y = y / m; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; });
-for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (e.pointerId === stick.id) release(); });
+const fingers = new Map(); let pinch = null; // 한 손가락 = 걷기, 두 손가락 = 확대하고 돌리기
+const spread = () => { const [p, q] = [...fingers.values()]; return { d: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)), x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; };
+view.addEventListener('pointerdown', e => {
+  if (phase !== 'Playing') return; e.preventDefault(); try { view.setPointerCapture(e.pointerId); } catch (x) {}
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { release(); pinch = spread(); return; } if (pinch || stick.id !== null) return;
+  Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); $('stick').style.left = e.clientX + 'px'; $('stick').style.top = e.clientY + 'px'; $('stick').firstElementChild.style.transform = ''; $('stick').hidden = false;
+});
+view.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
+  if (pinch && f && fingers.size === 2) { const n = spread(); turnEye(pinch.d / n.d, (pinch.x - n.x) * .35, (n.y - pinch.y) * .25); pinch = n; return; }
+  if (e.pointerId !== stick.id) return; let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y), m = 42; if (d > m) { x *= m / d; y *= m / d; } stick.x = x / m; stick.y = y / m; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`;
+});
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(n, e => { fingers.delete(e.pointerId); if (fingers.size < 2 && pinch) { if (!fingers.size) pinch = null; } if (e.pointerId === stick.id) release(); });
+view.addEventListener('wheel', e => { e.preventDefault(); if (phase === 'Playing') turnEye(e.deltaY > 0 ? 1.1 : 1 / 1.1, 0, 0); }, { passive: false });
+$('camB').onclick = () => { $('cam').hidden = !$('cam').hidden; };
+const EYE = { near: [.82, 0, 0], far: [1.22, 0, 0], left: [1, -15, 0], right: [1, 15, 0], top: [1, 0, 10], side: [1, 0, -10] };
+document.querySelectorAll('#cam button').forEach(b => b.onclick = () => { const k = b.dataset.c; if (k === 'reset') { Object.assign(eye, { zoom: 1, yaw: 0, tilt: 0 }); turnEye(1, 0, 0); } else if (k === 'close') $('cam').hidden = true; else turnEye(...EYE[k]); });
 document.addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 addEventListener('keydown', e => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0) chooseTell(i); });
 const KEY = { KeyE: 'eat', KeyR: 'dance', KeyF: 'note' };
@@ -855,19 +870,34 @@ function step(dt) {
   if (left <= 0) finish();
 }
 const YAW = { Board: 0, Warn: 40, Watch: 180, Rest: 180 }, TURN = { Board: 7, Warn: 14, Watch: 16, Rest: 5 };
+/* 내가 고른 확대·각도 (zoom 작을수록 가까이, yaw 옆으로 돌리기, tilt 위아래) */
+const eye = { zoom: 1, yaw: 0, tilt: 0 }; for (const k in eye) if (save.view && isFinite(save.view[k])) eye[k] = +save.view[k];
+const off = new THREE.Vector3(), mine3 = new THREE.Vector3();
+function turnEye(zoom, yaw, tilt) { eye.zoom = clamp(eye.zoom * zoom, .3, 1.35); eye.yaw = clamp(eye.yaw + yaw, -80, 80); eye.tilt = clamp(eye.tilt + tilt, -35, 45); save.view = { ...eye }; clearTimeout(turnEye.t); turnEye.t = setTimeout(store, 400); }
+function orbit() {
+  off.copy(wantPos).sub(wantLook); const d = off.length() * eye.zoom, a = Math.atan2(off.x, off.z) + eye.yaw * Math.PI / 180;
+  const up = clamp(Math.asin(off.y / off.length()) * 180 / Math.PI + eye.tilt, 10, 85) * Math.PI / 180;
+  wantLook.lerp(mine3.set(me.x, 3, me.z - 2), clamp((1 - eye.zoom) / .5, 0, 1)); // 가까이 볼수록 나를 가운데에
+  wantPos.set(wantLook.x + Math.sin(a) * Math.cos(up) * d, wantLook.y + Math.sin(up) * d, wantLook.z + Math.cos(a) * Math.cos(up) * d);
+  wantPos.y = Math.max(wantPos.y, 5); const side = 33 + Math.max(0, wantPos.y - 18) * .7; wantPos.x = clamp(wantPos.x, -side, side); // 벽 밖으로 나가지 않게
+}
+const VIEW = { tall: [50, 50, -1, .25], wide: [27, 32, -18, .6] };
 function animate(dt, now) {
   const T = teacher, s = T.state; T.yaw += (YAW[s] - T.yaw) * Math.min(1, dt * TURN[s]); if (s === 'Board') T.walk += dt;
   const arm = { Board: 130 + Math.sin(now * 14) * 8, Warn: 130, Watch: 85, Rest: 0 }[s]; T.a += (arm - T.a) * Math.min(1, dt * 14);
   T.group.position.x = T.home[0] + Math.sin(T.walk * .7) * 3; T.group.rotation.y = T.yaw * Math.PI / 180; T.arm.rotation.x = T.a * Math.PI / 180;
-  for (const st of students) pose(st, dt);
+  // 가까이 볼 때는 이름표와 그림을 작게
+  const near = phase === 'Playing' ? clamp(.25 + eye.zoom * .75, .45, 1) : 1;
+  for (const st of students) { pose(st, dt); for (const p of [st.tag, st.title, st.emoji]) p.scale.set(p.w * near, p.h * near, 1); }
   if (boss.group.visible) boss.group.position.set(40.5, 5.2 + Math.abs(Math.sin(now * 9)) * .35, 24 - 48 * clamp(1 - boss.left / C.PRINCIPAL_HERE, 0, 1));
   fog += ((smoke ? 1 : 0) - fog) * Math.min(1, dt * 4);
   puffs.forEach((p, i) => { p.m.visible = fog > .02; p.m.material.opacity = fog * .96; p.m.position.x = p.x + Math.sin(now + i) * .8; p.m.position.y = p.y + Math.sin(now * 1.3 + i * 2) * .6; });
   // 카메라: 나와 선생님이 항상 같이 보이게
-  const tall = innerHeight > innerWidth, back = tall ? 19 : 15, up = tall ? 17 : 12;
+  // VIEW = [높이, 뒤로, 바라보는 곳, 나를 따라가는 정도] 숫자가 클수록 멀리서 봐요
+  const tall = innerHeight > innerWidth, [up, back, aim, follow] = window.CAM || (tall ? VIEW.tall : VIEW.wide);
   if (phase === 'Menu') { wantPos.set(Math.sin(now * .25) * 8, tall ? 22 : 16, tall ? 40 : 24); wantLook.set(0, tall ? -6 : 1, -18); camYaw = 0; }
   else if (me.detained) { wantPos.set(47.5, 11, me.z + 16); wantLook.set(42, 4, me.z - 8); camYaw = .3; }
-  else { const dx = me.x, dz = me.z + (tall ? 38 : 48), d = Math.hypot(dx, dz); wantPos.set(clamp(me.x + dx / d * back, -34, 34), up + me.y, me.z + dz / d * back); wantLook.set(me.x - dx / d * 9, tall ? 4.6 : 7.5, me.z - dz / d * 9); camYaw = Math.atan2(wantPos.x - wantLook.x, wantPos.z - wantLook.z); }
+  else { const fz = me.z * follow; wantPos.set(me.x * .75, up, back + fz); wantLook.set(me.x * .6, 0, aim + fz * .9); orbit(); camYaw = Math.atan2(wantPos.x - wantLook.x, wantPos.z - wantLook.z); }
   const e = wantPos.distanceTo(camPos) > 30 && phase === 'Playing' ? 1 : 1 - Math.exp(-dt * 7); camPos.lerp(wantPos, e); look.lerp(wantLook, e); cam.position.copy(camPos); cam.lookAt(look);
 }
 // 교장 선생님이 지나갈 때 복도를 보여 주는 작은 화면

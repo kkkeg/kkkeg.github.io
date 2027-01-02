@@ -176,3 +176,8 @@ body.two #toast { top: 56%; }
 @media (max-height: 420px) { #slotTabs button { min-height: 38px; font-size: 16px; } }
 #slot .panel[data-k=crew] #bFresh { background: linear-gradient(#259a67, #146243); }
 @media (max-height: 420px) { #slot h2, #slot .panel[data-k=crew]:has(#bToParty:not([hidden])):has(.save) #slotNote { display: none; } #bToParty { min-height: 40px; padding-block: 4px; font-size: 18px; } #slot .row button { min-height: 40px; padding-block: 4px; } #slot .save .load small span { display: block; } }
+#leave { background: #141d2699; } #leave h2 { font: clamp(24px, 6vw, 34px)/1.25 var(--disp); margin: 0; text-align: center; text-wrap: balance; } #leave .panel { width: min(100%, 430px); } #leaveRow { display: grid; gap: 10px; } #leaveRow p { margin: 0; text-align: center; word-break: keep-all; text-wrap: balance; } #leaveMore { color: var(--soft); font-size: 15px; } #leaveRow p:empty { display: none; }
+#leaveName { width: 100%; min-height: 48px; padding: 6px 12px; border: 2px solid var(--plate2); border-radius: 4px 12px 4px 12px; } #lvRowName[hidden] { display: none; } #leave .row { display: flex; gap: 8px; } #leave .row > button { flex: 1; white-space: nowrap; padding-inline: 6px; } #leave [data-k=crew] #bLvGo { background: linear-gradient(#259a67, #146243); }
+#top #bKeep[hidden] { display: none; }
+@media (max-height: 420px) { #leave .panel { width: min(100%, 560px); padding-block: 12px; } #leave h2 { font-size: 22px; } #leaveRow { gap: 7px; } #leaveName, #leave button { min-height: 42px; padding-block: 4px; } }
+#leaveName { background: #fff; color: #1c2932; font: 18px/1.2 inherit; font-size: 18px; }

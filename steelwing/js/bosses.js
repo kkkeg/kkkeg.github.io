@@ -5,6 +5,7 @@ import { KINDS, dress, legs } from './minions.js';
 import { rot, turn, clamp, ring } from './actors.js';
 import { flap } from './gear.js';
 import { sfx } from './sound.js';
+import { WILD, WAKE } from './wild.js';
 const { sin, cos, PI, min, max, abs, atan2, hypot, random } = Math;
 
 // e: seconds since the move began. run: only where the monsters live. hot: touch radius right now, on every page.
@@ -78,7 +79,7 @@ export class Lord {
   face(q, k) { const h = this.G.aim(this).pos, a = atan2(h.x - this.pos.x, h.z - this.pos.z); this.yaw = k ? turn(this.yaw, a, k) : a; }
   // the heaviest of them: comes down out of the sky, and the ground shakes at every stride
   tread(dt, mv) {
-    const { G, pos: p } = this, c = G.state === 'story' || G.cut?.kind === 'tale' ? -.2 : G.cut?.kind === 'boss' ? G.cut.t : 9, col = this.K.col; if (c < .8) { this.fell = false; this.lift = c < 0 ? 40 : (1 - (c / .8) ** 2) * 9; return this.lift; }
+    const { G, pos: p } = this, c = G.state === 'story' || G.cut?.kind === 'tale' || G.cut?.kind === 'art' ? -.2 : G.cut?.kind === 'boss' ? G.cut.t : 9, col = this.K.col; if (c < .8) { this.fell = false; this.lift = c < 0 ? 40 : (1 - (c / .8) ** 2) * 9; return this.lift; }
     if (this.fell === false) { this.fell = true; this.lift = 0; G.shake(1); sfx('boom'); sfx('rumble'); for (const r of [4, 7, 11]) G.fx.ring(p.x, p.z, r, r > 5 ? col : 0xffc060, r / 9); G.fx.crack(p.x, p.z, col, 4.5); G.fx.burst(p.x, .4, p.z, 60, { c: 0xffb040, v: 13, up: 6 }); for (let i = 0; i < 10; i++) G.fx.pillar(p.x + sin(i * .628) * 3.4, p.z + cos(i * .628) * 3.4, i % 2 ? col : 0xffb040, 4.5); }
     const J = this.J, a = (this.pace = (this.pace || 0) + dt * mv) / .95 * PI + PI / 2, S = sin(a), C = cos(a), low = this.tired, up = MOVES[this.st] ? 1 : 0, k = min(1, dt * (low ? 5 : 9)), d = low ? .8 : .1 + up * .14;
     rot(J.thighL, -S * .46 * mv - d, 0, .05 + up * .07, k); rot(J.thighR, S * .46 * mv - (low ? .55 : up * -.2), 0, -.05 - up * .07, k); rot(J.shinL, max(0, C) * .75 * mv + (low ? 1.25 : .16 + up * .1), 0, 0, k); rot(J.shinR, max(0, -C) * .75 * mv + (low ? 1.3 : .1 + up * .16), 0, 0, k);
@@ -87,7 +88,7 @@ export class Lord {
   step(v, dt) { this.pos.x += sin(this.yaw) * v * dt; this.pos.z += cos(this.yaw) * v * dt; }
   each(t0, gap, n, e, f) { while (this.did < n && e >= t0 + this.did * gap) f(this.did++); }
   go(a) { this.st = this.last = a; this.e = this.did = this.q = this.cried = 0; this.vy = undefined; }
-  next(d) { const D = this.D; if (d < D.near && this.last !== D.close && random() < .75) return this.go(D.close); const q = this.rage ? D.r : D.q; let a = q[this.i = (this.i + 1) % q.length]; if (a === this.last) a = q[this.i = (this.i + 1) % q.length]; this.go(a); }
+  next(d) { const D = this.D; if (d < D.near && this.last !== D.close && random() < .75) return this.go(D.close); const q = this.G.wild ? D.w ||= [...new Set([...D.r, ...WILD[this.kind].slice(3)])] : this.rage ? D.r : D.q; let a = q[this.i = (this.i + 1) % q.length]; if (a === this.last) a = q[this.i = (this.i + 1) % q.length]; this.go(a); }
   get tired() { return this.st === 'rest' && this.soft; }
   pack() { return [this.hp, this.maxHp, this.e * 100 | 0, (this.rage ? 1 : 0) | (this.soft ? 2 : 0)]; }
   sync(st, [hp, mh, e, f], x, z, yaw) { const p = this.pos; this.hp = hp; this.maxHp = mh; this.nx = x; this.nz = z; this.nyaw = yaw; this.soft = f & 2 ? 1 : 0; if (hypot(x - p.x, z - p.z) > 4.5) p.set(x, 0, z); if (st !== this.st) { this.st = st; this.e = e / 100; if (st === 'die') this.stT = 2.6; } else if (abs(this.e - e / 100) > .25) this.e = e / 100; if (f & 1 && !this.rage) { this.rage = true; this.c.u.uGlow.value = 2; } }
@@ -102,7 +103,7 @@ export class Lord {
       else if (this.st === 'rest') { if (this.stT <= 0) { this.soft = 0; this.st = 'walk'; this.stT = this.rage ? .35 : D.breath || .8; } }
       else { M.run(this, e, dt); if (e > M.T(this)) { this.st = 'rest'; this.soft = M.tired ? 1 : 0; this.stT = M.tired ? M.tired * (this.rage ? .85 : 1) : .45; } }
       if (this.hp < this.maxHp * this.kits * .25) { this.kits--; G.drop((random() - .5) * 9, (random() - .5) * 9); G.tell('수리 상자', '초록 상자를 주우면 체력이 30 찹니다', 1800); }
-      if (!this.rage && this.hp < this.maxHp * (D.wake || .5)) { this.rage = true; this.rageAt = G.runT; this.st = 'rest'; this.soft = 0; this.stT = 1.6; this.i = -1; u.uGlow.value = 2; G.hush(); G.cry('roar'); G.quake(.9); G.wx.ring(p.x, p.z, 10, this.K.col, .9); G.wx.pillar(p.x, p.z, this.K.col, 7); G.tell(...D.rage); }
+      if (!this.rage && this.hp < this.maxHp * (G.wild ? WAKE : D.wake || .5)) { this.rage = true; this.rageAt = G.runT; this.st = 'rest'; this.soft = 0; this.stT = 1.6; this.i = -1; u.uGlow.value = 2; G.hush(); G.cry('roar'); G.quake(.9); G.wx.ring(p.x, p.z, 10, this.K.col, .9); G.wx.pillar(p.x, p.z, this.K.col, 7); G.tell(...D.rage); }
     }
     const S = this.st, e = this.e, A = MOVES[S]; if (A && on) { A.look?.(this, e, dt); const r = A.hot?.(this, e), q = G.hero; if (r && !q.dead && hypot(q.pos.x - p.x, q.pos.z - p.z) < r) q.hurt(A.hit, p); if (r && (S === 'cut' || S === 'rush' || S === 'roll') && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = .05; G.fx.ghost(this.c, this.K.col); } }
     const gh = A?.ghost; u.uDis.value = gh && e < gh[1] + .25 ? e < gh[1] ? min(.98, e / gh[1] * 1.6) : max(0, .98 - (e - gh[1]) * 5) : 0; if (this.w) this.w.visible = u.uDis.value < .5; if (!this.net || mv) G.bound(p, this.rad);

@@ -299,7 +299,7 @@ export class Boss {
         if (this.stT <= 0) { const was = this.st; this.st = 'rest'; this.tired = was === 'laser' || was === 'rain' ? 1 : 0; this.stT = this.tired ? (this.rage ? 2 : 2.5) : .7; }
       }
       if (this.hp < this.maxHp * this.kits * .25) { this.kits--; G.drop((random() > .5 ? 1 : -1) * (1.5 + random() * 2.3), -3.5 + random() * 4); G.tell('수리 상자', '초록 상자를 주우면 체력이 30 찹니다', 1800); }
-      if (!this.rage && this.hp < this.maxHp * .5) { this.rage = true; this.st = 'rest'; this.stT = 2.2; this.tired = 0; this.i = 2; u.uGlow.value = 2; G.room.rage = 1; G.hush(); G.cry('roar'); G.quake(.9); G.wx.ring(p.x, p.z, 11, 0xff3a22, .9); this.rageAt = G.runT; G.tell('괴물이 분노했습니다', '공격이 빨라지고 졸개를 부릅니다'); }
+      if (!this.rage && this.hp < this.maxHp * (G.wild ? .78 : .5)) { this.rage = true; this.st = 'rest'; this.stT = 2.2; this.tired = 0; this.i = 2; u.uGlow.value = 2; G.room.rage = 1; G.hush(); G.cry('roar'); G.quake(.9); G.wx.ring(p.x, p.z, 11, 0xff3a22, .9); this.rageAt = G.runT; G.tell('괴물이 분노했습니다', '공격이 빨라지고 졸개를 부릅니다'); }
     }
     const S = this.st, e = this.T - this.stT, nod = S === 'rest' ? this.tired ? .42 : .05 : 0, open = S === 'rain' || S === 'call' ? 1 : 0, lean = S === 'stabs' ? .06 : S === 'stomp' ? e < .9 ? -.1 : .16 : 0;
     this.yaw = turn(this.yaw, clamp(yaw, -1.2, 1.2), min(1, dt * 2)); this.c.root.position.copy(p); this.c.root.rotation.y = this.yaw * .6; const sh = this.rage ? 1.5 : 1; rot(J.head, nod + sin(t * 1.4) * .05 * sh - open * .18, this.yaw * .4, sin(t * 1.1) * .07 * sh, k); this.c.body.rotation.x += (lean + sin(t * .9) * .015 - this.c.body.rotation.x) * k; this.c.body.rotation.z = sin(t * .7) * .025 * sh;

@@ -8,22 +8,24 @@ import { UPGRADES, modOf, COMBOS } from './upgrades.js';
 import { plan, dayNo, dateOf, leftToday, worth, dice } from './daily.js';
 import { FEATS, prize, shelfOf } from './feats.js';
 import { GLOWS } from './glow.js';
+import { eul } from './arena.js';
 import { SAYS } from './coop.js';
 import { sfx } from './sound.js';
 const { min, max } = Math, hex = c => '#' + c.toString(16).padStart(6, '0'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 
-export function extras({ G, $, store, show, faceAt, wearKit, start, recolor }) {
+export function extras({ G, $, store, show, faceAt, wearKit, start, recolor, painted, tryOn }) {
   const shelf = shelfOf(store), fmt = n => Math.round(n).toLocaleString('ko-KR');
   // ---------------------------------------------------------------- goals
   const queue = []; let busy = false; function next() { const q = queue.shift(), e = $('#feat'); if (!q) { busy = false; return; } busy = true; e.querySelector('strong').textContent = q[0]; e.querySelector('span').textContent = q[1]; e.hidden = false; void e.offsetWidth; e.classList.add('on'); sfx('win'); setTimeout(() => { e.classList.remove('on'); setTimeout(() => { e.hidden = true; next(); }, 350); }, 3400); }
   const tellOf = (a, b) => { queue.push([a, b]); if (!busy) next(); };
   const reach = quiet => { const a = shelf.check(store.get('book', {})); if (!a.length) return; if (quiet || a.length > 2) tellOf(`업적 ${a.length}개 달성`, '시작 화면의 업적에서 받은 것을 볼 수 있습니다'); else for (const f of a) tellOf(`업적 달성: ${f.name}`, `받은 것: ${prize(f.win)}`); store.set('feat!', 1); };
-  const paints = store.get('paint', {}), paint = id => min(paints[id] | 0, shelf.bodies()), glow = () => shelf.glows().includes(store.get('glow', 0)) ? store.get('glow', 0) : 0;
+  const paints = store.get('paint', {}), paint = id => paints[id] === 4 ? shelf.woke(id) ? 4 : 0 : min(paints[id] | 0, shelf.bodies()), glow = () => shelf.glows().includes(store.get('glow', 0)) ? store.get('glow', 0) : 0;
+  const dress = (id, i) => { paints[id] = i; store.set('paint', paints); };
   function openFeats() {
-    store.set('feat!', 0); const id = G.hero.id, n = shelf.bodies(), box = $('#featList'), o = { book: store.get('book', {}), st: shelf.st }, chip = (row, name, c, on, lock, f) => { const b = el('button', lock ? 'lock' : ''), i = el('i'); i.style.background = c; b.append(i, name); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', name + (lock ? `, 잠김. ${lock}` : '')); b.onclick = () => { if (lock) { $('#featNote').textContent = lock; return; } sfx('pick'); f(); recolor(); openFeats(); }; row.append(b); };
+    store.set('feat!', 0); { const w = $('#dyeWho'), x = w.scrollLeft; w.textContent = ''; for (const k of painted()) { const b = el('button'), f = el('i', 'face'); faceAt(f, k); b.type = 'button'; b.append(f); b.setAttribute('aria-label', HEROES[k].name); b.setAttribute('aria-pressed', k === G.hero.id); b.onclick = () => { sfx('pick'); tryOn(k); openFeats(); }; w.append(b); } w.scrollLeft = x; if (!x) requestAnimationFrame(() => w.querySelector('[aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' })); } const id = G.hero.id, n = shelf.bodies(), box = $('#featList'), o = { book: store.get('book', {}), st: shelf.st }, chip = (row, name, c, on, lock, f) => { const b = el('button', lock ? 'lock' : ''), i = el('i'); i.style.background = c; b.append(i, name); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', name + (lock ? `, 잠김. ${lock}` : '')); b.onclick = () => { if (lock) { $('#featNote').textContent = lock; return; } sfx('pick'); f(); recolor(); openFeats(); }; row.append(b); };
     const from = w => { const f = FEATS.find(w); return `'${f.name}' 업적으로 열립니다: ${f.text}`; };
     $('#featNote').textContent = `${HEROES[id].name}의 색입니다. 잠긴 색을 누르면 여는 방법이 나옵니다.`; const A = $('#bodyRow'), B = $('#glowRow'); A.textContent = B.textContent = '';
-    for (let i = 0; i < 4; i++) { const d = dyeOf(id, i); chip(A, d ? d.name : '원래', d ? hex(d.c) : 'linear-gradient(135deg,#eef1f2,#6d8190)', paint(id) === i, i > n ? from(f => f.win.body === i) : '', () => { paints[id] = i; store.set('paint', paints); }); }
+    for (let i = 0; i < 5; i++) { const d = dyeOf(id, i); if (i === 4 && !d) break; chip(A, d ? d.name : '원래', d ? hex(d.c) : 'linear-gradient(135deg,#eef1f2,#6d8190)', paint(id) === i, i === 4 ? shelf.woke(id) ? '' : `각성한 ${eul(HEROES[id].name)} 이기면 열립니다` : i > n ? from(f => f.win.body === i) : '', () => dress(id, i)); }
     const open = shelf.glows(); GLOWS.forEach((g, i) => chip(B, g ? g.name : '원래', !g ? 'linear-gradient(135deg,#eef1f2,#6d8190)' : g.rain ? 'conic-gradient(#f44,#fc4,#4f8,#4cf,#a6f,#f44)' : hex(g.c), glow() === i, g && !open.includes(i) ? from(f => f.win.glow === i) : '', () => store.set('glow', i)));
     const y = box.scrollTop; box.textContent = ''; $('#featN').textContent = `${shelf.got.size} / ${FEATS.length}`; for (const f of [...FEATS].sort((p, q) => shelf.got.has(p.id) - shelf.got.has(q.id))) { const v = min(f.goal, f.get(o)), done = shelf.got.has(f.id), d = el('div', done ? 'goal done' : 'goal'), b = el('div', 'bar2'), i = el('i'); i.style.transform = `scaleX(${done ? 1 : v / f.goal})`; b.append(i); d.append(el('strong', '', f.name), el('em', '', prize(f.win)), el('span', '', f.text), el('small', '', done ? '달성' : `${v} / ${f.goal}`), b); box.append(d); }
     box.scrollTop = y; show('feats');
@@ -42,9 +44,10 @@ export function extras({ G, $, store, show, faceAt, wearKit, start, recolor }) {
     store.set('day', { ...o, best: max(o.best, w.sum), tries: o.tries + 1, win: o.win || win }); $('#endHead').textContent = win ? '오늘의 도전 성공' : '오늘의 도전'; $('#endText').textContent = `${fmt(w.sum)}점. ${best ? o.best ? '오늘 내 최고 기록을 넘었습니다.' : '오늘의 첫 기록입니다.' : `오늘 내 최고 기록은 ${fmt(o.best)}점입니다.`}`;
     return w.parts.map(([k, v]) => [k, fmt(v) + '점']).concat([['규칙', p.rule.name], ['영웅', HEROES[p.hero].name]]);
   }
-  async function shareDaily(note) {
-    const o = log(), p = plan(), text = `강철 날개 ${p.date} 오늘의 도전 (${HEROES[p.hero].name}, ${p.rule.name}): ${fmt(o.best)}점${o.win ? ', 보스 격파!' : ''} 나를 이겨 보세요.`, url = document.querySelector('link[rel=manifest]') ? location.origin + location.pathname : '';
-    if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title: '강철 날개 오늘의 도전', text, ...(url ? { url } : {}) }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  const shareDaily = note => { const o = log(), p = plan(); return send(note, '강철 날개 오늘의 도전', `강철 날개 ${p.date} 오늘의 도전 (${HEROES[p.hero].name}, ${p.rule.name}): ${fmt(o.best)}점${o.win ? ', 보스 격파!' : ''} 나를 이겨 보세요.`); };
+  async function send(note, title, text) {
+    const url = document.querySelector('link[rel=manifest]') ? location.origin + location.pathname : '';
+    if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title, text, ...(url ? { url } : {}) }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(text + (url ? ' ' + url : '')); note.textContent = '복사했습니다. 친구에게 붙여 넣어 보내세요.'; } catch { note.textContent = text; }
   }
   // the same offers for the same room, whoever plays and however often
@@ -66,9 +69,9 @@ export function extras({ G, $, store, show, faceAt, wearKit, start, recolor }) {
   }
   // after a boss has fallen; `hits` is how often this hero was struck in that fight
   function beaten(hits) {
-    const h = G.hero; if (G.coop?.duel) return; if (G.coop) shelf.add('crew'); if (hits <= 5 && !h.dead) shelf.add('calm'); if (!G.daily) { shelf.who(h.id); if (G.runT - (G.t0 || 0) < 240) shelf.add('quick'); } if (min(G.lvI, G.low) >= 2 && !G.daily) shelf.add('hard');
+    const h = G.hero; if (G.coop?.duel || G.mode) return; if (G.coop) shelf.add('crew'); if (hits <= 5 && !h.dead) shelf.add('calm'); if (!G.daily) { shelf.who(h.id); if (G.runT - (G.t0 || 0) < 240) shelf.add('quick'); } if (min(G.lvI, G.low) >= 2 && !G.daily) shelf.add('hard');
   }
-  const kitSeen = () => { const h = G.hero; if (G.coop?.duel || G.tut || G.daily) return; shelf.top('sig', h.rank('sig')); shelf.top('duo', COMBOS.filter(c => h.combo(c.id)).length); };
+  const kitSeen = () => { const h = G.hero; if (G.coop?.duel || G.tut || G.daily || G.mode) return; shelf.top('sig', h.rank('sig')); shelf.top('duo', COMBOS.filter(c => h.combo(c.id)).length); };
   const reload = () => { Object.assign(shelf.st, store.get('st', {})); for (const k of store.get('feats', [])) shelf.got.add(k); Object.assign(paints, store.get('paint', {})); reach(true); }; // after a backup was brought in
-  return { reload, plan: () => plan(), shelf, reach, paint, glow, openFeats, openDaily, goDaily, endDaily, shareDaily, today, roll, crewTable, said, sayUI, saySend, wordsTick, beaten, kitSeen, tellOf };
+  return { dress, send, reload, plan: () => plan(), shelf, reach, paint, glow, openFeats, openDaily, goDaily, endDaily, shareDaily, today, roll, crewTable, said, sayUI, saySend, wordsTick, beaten, kitSeen, tellOf };
 }

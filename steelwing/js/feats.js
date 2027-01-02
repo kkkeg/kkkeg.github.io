@@ -22,13 +22,18 @@ export const FEATS = [
   { id: 'many', name: '팔방미인', text: '서로 다른 영웅 5명으로 보스 이기기', goal: 5, get: o => (o.st.who || []).length, win: parts(150) },
   { id: 'quick', name: '번개처럼', text: '한 단계를 4분 안에 마치기', goal: 1, get: o => o.st.quick | 0, win: parts(100) },
   { id: 'hard', name: '겁 없는 자', text: `${LEVELS[2].name} 이상에서 보스 이기기`, goal: 1, get: o => o.st.hard | 0, win: parts(150) },
+  { id: 'rush5', name: '연속 사냥', text: '보스 연속전에서 5명 이기기', goal: 5, get: o => Math.max(o.st.rush | 0, o.st.rushCrew | 0), win: parts(150) },
+  { id: 'rush10', name: '멈추지 않는 도전', text: '보스 연속전에서 10명 이기기', goal: 10, get: o => Math.max(o.st.rush | 0, o.st.rushCrew | 0), win: parts(400) },
+  { id: 'rush19', name: '전설', text: `보스 연속전에서 ${STAGES.length}명 모두 이기기`, goal: STAGES.length, get: o => Math.max(o.st.rush | 0, o.st.rushCrew | 0), win: parts(1000) },
+  { id: 'wake1', name: '각성을 넘어', text: '각성한 보스 이기기', goal: 1, get: o => (o.st.awake || []).length, win: parts(150) },
+  { id: 'wake10', name: '각성 사냥꾼', text: '서로 다른 각성 보스 10명 이기기', goal: 10, get: o => (o.st.awake || []).length, win: parts(600) },
   { id: 'day5', name: '꾸준함의 힘', text: '오늘의 도전 5일 성공하기', goal: 5, get: o => o.st.day | 0, win: parts(300) },
 ];
 export const prize = w => w.parts ? `부품 ${w.parts}개` : w.body ? `몸 색 ${w.body + 1}` : `${GLOWS[w.glow].name} 빛`;
 export function shelfOf(store) {
   const st = store.get('st', {}), got = new Set(store.get('feats', [])), put = () => store.set('st', st);
   return {
-    st, got, add(k, n = 1) { st[k] = (st[k] | 0) + n; put(); }, top(k, v) { if (v > (st[k] | 0)) { st[k] = v; put(); } }, who(id) { const a = st.who ||= []; if (!a.includes(id)) { a.push(id); put(); } },
+    st, got, add(k, n = 1) { st[k] = (st[k] | 0) + n; put(); }, top(k, v) { if (v > (st[k] | 0)) { st[k] = v; put(); } }, woke: id => (st.awake || []).includes(id), wake(id) { const a = st.awake ||= []; if (!a.includes(id)) { a.push(id); put(); } }, who(id) { const a = st.who ||= []; if (!a.includes(id)) { a.push(id); put(); } },
     // those reached since the last look; their parts are paid out at once
     check(book) { const o = { book, st }, now = FEATS.filter(f => !got.has(f.id) && f.get(o) >= f.goal); if (!now.length) return now; for (const f of now) { got.add(f.id); if (f.win.parts) store.set('parts', store.get('parts', 0) + f.win.parts); } store.set('feats', [...got]); return now; },
     bodies: () => Math.max(0, ...FEATS.filter(f => got.has(f.id)).map(f => f.win.body || 0)), glows: () => FEATS.filter(f => got.has(f.id) && f.win.glow).map(f => f.win.glow),

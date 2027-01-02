@@ -629,11 +629,11 @@ const Hero = (() => {
   const FS = `#version 300 es
   precision highp float;in vec3 N,Q;in vec2 A,C;in float K;uniform sampler2D T;uniform vec2 sh;uniform vec3 GK,GL,key,sky,rim,lc[4];uniform vec4 lp[4],tint;uniform float flash,hdr,al;out vec4 o;
   void main(){if(sh.x>.5){o=vec4(0.,0.,0.,al*.42*exp(-Q.z*.0025));return;}
-    vec3 c=mix(texture(T,A).rgb,texture(T,C).rgb,smoothstep(.25,.75,K));float gw=smoothstep(GL.x,GL.y,dot(c,GK))*step(.5,max(c.r,max(c.g,c.b)));
+    vec3 c=mix(texture(T,A).rgb,texture(T,C).rgb,smoothstep(.25,.75,K));float gw=smoothstep(GL.x,GL.y,dot(c,GK))*step(.5,max(c.r,max(c.g,c.b)));gw*=step(.5,tint.a);
     vec3 n=normalize(N),v=vec3(0.,0.,1.);if(n.z<0.)n=-n;float d=max(0.,dot(n,key)),h=.5-.5*n.y;vec3 amb=sky*1.85,s=c*c*((.60+.36*h)*amb+vec3(1.1,1.06,1.)*1.12*d);
     s+=vec3(.75,.85,1.)*pow(max(0.,dot(n,normalize(key+v))),28.)*.16*(1.-gw);s+=rim*rim*1.5*pow(1.-max(0.,n.z),3.)*(.35+.65*smoothstep(-.2,.9,dot(n.xy,vec2(-key.x,-.35))));
     for(int i=0;i<4;i++){if(lp[i].w<=0.)continue;vec3 e=lp[i].xyz-Q;float r=length(e)/lp[i].w;e=normalize(e);float f=1./(1.+4.*r*r)*smoothstep(1.6,.6,r);s+=lc[i]*lc[i]*f*(c*c*1.1+.03)*(max(0.,dot(n,e))*1.5+.12);}
-    s=mix(s,c*c*2.1+c*.12,gw*.85);s*=1.1*mix(GL.z,1.,gw*.6);s=s*(1.+s*.10)/(1.+s*.28);vec3 q=sqrt(s)*tint.rgb;q*=1.+hdr*gw;q=mix(q,vec3(1.),flash);o=vec4(q,1.);}`;
+    s=mix(s,c*c*2.1+c*.12,gw*.85);s*=1.1*mix(GL.z,1.,gw*.6);s=s*(1.+s*.10)/(1.+s*.28);vec3 q=sqrt(s)*tint.rgb;q*=1.+hdr*gw;if(tint.a<.5){float g=dot(q,vec3(.3,.59,.11));q=vec3(1.,.98,.92)*(g*.78+.13);}q=mix(q,vec3(1.),flash);o=vec4(q,1.);}`;
   const QV = `#version 300 es
   uniform vec4 b;out vec2 T;void main(){vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));T=mix(b.xy,b.zw,p);gl_Position=vec4(T*2.-1.,0.,1.);}`, QF = `#version 300 es
   precision highp float;in vec2 T;uniform sampler2D s;uniform float a;out vec4 o;void main(){o=texture(s,T)*a;}`;
@@ -706,7 +706,7 @@ const Hero = (() => {
   const world = (x, y, z, k, d, a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([d * k * c, 0, -k * s, 0, 0, -k, 0, 0, d * k * s, 0, k * c, 0, x, y, z, 1]); };
   function mesh(c, b, W, o) {
     need(c.id);
-    gl.bindTexture(gl.TEXTURE_2D, c.tx); gl.uniform3fv(U.GK, c.glow[0]); gl.uniform3f(U.GL, c.glow[1], c.glow[2], c.glow[3]); const t = o.tint || [1, 1, 1]; gl.uniform4f(U.tint, t[0], t[1], t[2], 1); gl.uniform1f(U.flash, o.flash || 0);
+    gl.bindTexture(gl.TEXTURE_2D, c.tx); gl.uniform3fv(U.GK, c.glow[0]); gl.uniform3f(U.GL, c.glow[1], c.glow[2], c.glow[3]); const t = o.tint || [1, 1, 1]; gl.uniform4f(U.tint, t[0], t[1], t[2], o.stone ? 0 : 1); gl.uniform1f(U.flash, o.flash || 0);
     for (const q of c.P) for (const s of q.s ? [q.s] : [1, -1]) {
       if (o.only && !o.only.includes(q.q) || o.side && !q.s && s !== o.side) continue; if (q.b[0] === 'gun' && !b.gun || q.b[0] === 'saw' && !b['saw-1'] || q.q === 'sword' && b.bare || q.q === 'shield' && b.open || q.q === 'imp' && b.noimp || b.lone && (q.q === 'sku' || q.q === 'sku0')) continue; const e = o.flip ? -s : s;
       for (let i = 0; i < 3; i++) { const n = q.b[Math.min(i, q.b.length - 1)]; let m = mul(W, b[SIDED[n] ? n + e : n]); if (o.flip) m = mul(m, X); M48.set(m, i * 16); } gl.uniformMatrix4fv(U.B, false, M48); gl.uniform1f(U.S, q.s ? 1 : s); gl.bindVertexArray(q.va); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_SHORT, 0);
@@ -720,14 +720,14 @@ const Hero = (() => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, Post.fb()); gl.enable(gl.BLEND); gl.useProgram(qr); gl.bindTexture(gl.TEXTURE_2D, l.t); gl.uniform4f(Uq.b, X0 / w, Y0 / h, X1 / w, Y1 / h); gl.uniform1f(Uq.a, a); gl.bindVertexArray(qa); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); GL.back();
   }
   const where = (f, z = 0) => { const c = C[f.c.id], h = f.h3, j = f.hurt && F.stop > 0 && !calm ? f.hurt * Math.sin(F.clock * 95) : 0; return world(f.x + j, f.y, (h?.z || 0) + z, c.k * f.scale, h?.vd || f.d, yaw(f)); };
-  const looks = (f, o) => ({ ...o, flash: o.flash ?? Math.max(f.hit * .13, f.fl || 0), flip: OWN[f.c.id].flip && (f.h3?.vd || f.d) < 0 });
+  const looks = (f, o) => ({ ...o, flash: o.flash ?? Math.max(f.hit * .13, f.fl || 0), flip: OWN[f.c.id].flip && (f.h3?.vd || f.d) < 0, stone: stoned(f) });
   // A limb that has flown off leaves nothing behind.
   const stump = (c, b, s) => { const e = pt(b['ua' + s], [c.J.el[0] * s, c.J.el[1], c.J.el[2]]), z = new Float32Array(16); z[12] = e[0]; z[13] = e[1]; z[14] = e[2]; z[15] = 1; return { ...b, ['fa' + s]: z, ['hn' + s]: z }; };
   H.draw = (f, o = {}) => {
     if (f.hide.body) return; const c = C[f.c.id], S_ = c.k * f.scale; let b = rig(f); if (f.hide.armLB) b = stump(c, b, f.c.id === 'cas' ? 1 : -1);
     if (o.shadow) { GL.flush(); begin(o, f.x, f.y); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); mesh(c, b, where(f), looks(f, o)); gl.disable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); GL.back(); return; }
-    const ghost = o.a !== undefined && o.a < 1; if (!ghost && f.h3.drawn === F.frame) { glow(f, o); return; } const L_ = LIGHT[f.c.col], p = H.core(f); if (o.glow !== 0) GL.fx('glow', p[0], p[1], f.c.h * 1.5, f.c.h * 1.45, 0, L_, .2, 1);
-    const all = ghost || F.solo ? [f] : [f, ...F.p.filter(q => q !== f && H.has(q) && !q.hide.body && !(q.bf && q.bf.k === 'cloak') && Math.abs(q.x - f.x) < 1500)]; if (all.length > 1) { const q = all[1], r = H.core(q); GL.fx('glow', r[0], r[1], q.c.h * 1.5, q.c.h * 1.45, 0, LIGHT[q.c.col], .2, 1); } for (const q of all) if (q.c.id === 'cas' && !ghost) fire(q); GL.flush(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of all) { const r = q.c.h * 1.5; x0 = Math.min(x0, q.x - r); x1 = Math.max(x1, q.x + r); y0 = Math.min(y0, q.y - r * 1.15); y1 = Math.max(y1, q.y + 90); }
+    const ghost = o.a !== undefined && o.a < 1; if (!ghost && f.h3.drawn === F.frame) { glow(f, o); return; } const L_ = LIGHT[f.c.col], p = H.core(f); if (o.glow !== 0 && !stoned(f)) GL.fx('glow', p[0], p[1], f.c.h * 1.5, f.c.h * 1.45, 0, L_, .2, 1);
+    const all = ghost || F.solo ? [f] : [f, ...F.p.filter(q => q !== f && H.has(q) && !q.hide.body && !(q.bf && q.bf.k === 'cloak') && Math.abs(q.x - f.x) < 1500)]; if (all.length > 1) { const q = all[1], r = H.core(q); if (!stoned(q)) GL.fx('glow', r[0], r[1], q.c.h * 1.5, q.c.h * 1.45, 0, LIGHT[q.c.col], .2, 1); } for (const q of all) if (q.c.id === 'cas' && !ghost) fire(q); GL.flush(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of all) { const r = q.c.h * 1.5; x0 = Math.min(x0, q.x - r); x1 = Math.max(x1, q.x + r); y0 = Math.min(y0, q.y - r * 1.15); y1 = Math.max(y1, q.y + 90); }
     compose(x0, y0, x1, y1, o.a ?? 1, () => { for (const q of all) { const k = C[q.c.id]; let B = q === f ? b : rig(q); if (q !== f && q.hide.armLB) B = stump(k, B, q.c.id === 'cas' ? 1 : -1); const r = H.core(q); begin(o, r[0], r[1]); mesh(k, B, where(q, all.length > 1 && q.st === 'atk' ? 34 : 0), looks(q, q === f ? o : {})); if (!ghost) q.h3.drawn = F.frame; } }); if (!ghost) glow(f, o);
   };
   function fire(f, front) {
